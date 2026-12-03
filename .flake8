@@ -1,5 +1,7 @@
 [flake8]
 max-line-length = 88
+# pydaq is vendored legacy code and is not linted.
+exclude = src/ska_low_mccs_daq/pydaq
 
 extend-ignore = BLK,T
 enable = DAR104

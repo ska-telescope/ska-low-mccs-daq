@@ -1,3 +1,8 @@
+[MAIN]
+# pydaq is vendored legacy code and is not linted.
+ignore-paths=src/ska_low_mccs_daq/pydaq
+max-line-length=88
+
 [MESSAGES CONTROL]
 disable=
     duplicate-code,

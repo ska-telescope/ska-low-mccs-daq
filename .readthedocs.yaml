@@ -11,17 +11,21 @@ build:
   tools:
     python: "3.10"
   jobs:
-    # https://docs.readthedocs.io/en/stable/build-customization.html#install-dependencies-with-poetry
-    post_create_environment:
-      - pip install poetry
-    post_install:
-      - VIRTUAL_ENV=$READTHEDOCS_VIRTUALENV_PATH poetry install --no-root --with docs
+    pre_create_environment:
+    - asdf plugin add uv
+    - asdf install uv latest
+    - asdf global uv latest
+    create_environment:
+    - uv venv "${READTHEDOCS_VIRTUALENV_PATH}"
+    install:
+    - UV_PROJECT_ENVIRONMENT="${READTHEDOCS_VIRTUALENV_PATH}" uv sync --frozen --group docs
     pre_build:
-      - make docs-pre-build DOCS_TARGET_ARGS=html
+    - UV_PROJECT_ENVIRONMENT="${READTHEDOCS_VIRTUALENV_PATH}" make docs-pre-build DOCS_TARGET_ARGS=html
 
 submodules:
   include:
     - .make
+    - .make-uv
   recursive: true
 
 # Build documentation in the docs/src/ directory with Sphinx
