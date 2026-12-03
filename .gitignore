@@ -73,3 +73,6 @@ aavs.log*
 
 # PCAP test data: fetched from BAR runner-artefacts, injected in CI
 tests/data/pcap-data/*.pcap
+
+# uv
+.uvcache/

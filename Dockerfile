@@ -1,12 +1,13 @@
 # Build stage, also the devcontainer target.
 FROM artefact.skao.int/ska-build-cuda-11:1.1.4 AS build
 
-# CUDA_ARCH is the xGPU target. The venv has no pip, because the runtime image does
-# not need it.
-ENV POETRY_NO_INTERACTION=1 \
-    POETRY_VIRTUALENVS_IN_PROJECT=1 \
-    POETRY_VIRTUALENVS_CREATE=1 \
-    POETRY_VIRTUALENVS_OPTIONS_NO_PIP=1 \
+# The uv binary stays in the build stage, because the devcontainer uses it.
+COPY --from=ghcr.io/astral-sh/uv:0.12.5 /uv /uvx /usr/local/bin/
+
+# CUDA_ARCH is the xGPU target. uv builds the venv on the system python3.10,
+# because the runtime image copies the venv and runs that interpreter. A uv venv
+# has no pip, which the runtime image does not need.
+ENV UV_PYTHON=/usr/bin/python3.10 \
     VIRTUAL_ENV=/src/.venv \
     PATH="/src/.venv/bin:$PATH" \
     DEBIAN_FRONTEND=noninteractive \
@@ -16,10 +17,8 @@ ENV POETRY_NO_INTERACTION=1 \
     CMAKE_PREFIX_PATH=/opt/aavs \
     LD_LIBRARY_PATH="/opt/aavs/lib:/usr/local/lib:${LD_LIBRARY_PATH}"
 
-# The link lets daqqer run `sudo poetry`, because /root is 0700.
 RUN apt-get update && apt-get install -y \
         build-essential ca-certificates cmake curl git libcap2-bin make sudo \
-    && ln -sfn /root/.local/bin/poetry /usr/local/bin/poetry \
     && useradd --uid 1000 --create-home --home-dir /home/daqqer daqqer \
     && echo "daqqer ALL=(root) NOPASSWD:ALL" > /etc/sudoers.d/daqqer \
     && chmod 0440 /etc/sudoers.d/daqqer
@@ -36,14 +35,15 @@ RUN cmake -S /app/aavs-system/cdaq -B /app/aavs-system/build \
     && make -C /app/aavs-system/build -j8 install \
     && chown -R daqqer:daqqer "${DAQ_INSTALL}"
 
-# Only the main group, because the venv goes into the runtime image.
+# No dev group, because the venv goes into the runtime image. The project is not
+# editable, so the runtime image needs only the venv.
 WORKDIR /src
-COPY --chown=daqqer:daqqer README.md pyproject.toml poetry.lock* ./
-RUN poetry install --only main --no-root
-COPY --chown=daqqer:daqqer src ./
+COPY --chown=daqqer:daqqer README.md pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
+COPY --chown=daqqer:daqqer src ./src/
 
 # The DAQ writes in its working directory. /product is the ADR-55 mount point.
-RUN poetry install --only main \
+RUN uv sync --locked --no-dev --no-editable \
     && setcap cap_net_raw,cap_ipc_lock,cap_sys_nice,cap_sys_admin,cap_kill+ep /usr/bin/python3.10 \
     && chmod a+w /app \
     && mkdir -m 777 /product
@@ -72,7 +72,6 @@ COPY --from=build /usr/local/cuda/targets/x86_64-linux/include \
 COPY --from=build /usr/local/lib/libxgpu.so /usr/local/lib/
 COPY --from=build /opt/aavs /opt/aavs
 COPY --from=build /src/.venv /src/.venv
-COPY --from=build /src/ska_low_mccs_daq /src/ska_low_mccs_daq
 
 # LD_LIBRARY_PATH is for the CI python-test job. GIT_PYTHON_REFRESH lets GitPython
 # import without git.

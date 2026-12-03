@@ -10,23 +10,20 @@ include .make/base.mk
 ###############################################
 # DOCS
 ###############################################
-include .make/docs.mk
+include .make-uv/make/docs-uv.mk
 
-DOCS_SOURCEDIR=./docs/src
 DOCS_SPHINXOPTS= -W --keep-going
 CLUSTER_DOMAIN ?= cluster.local## Domain used for naming Tango Device Servers
-DOCGEN_TARGETS := html singlehtml
 DOCGEN_OUTPUT_DIR := docs/src/device-interfaces		# DIFDoc output dir
 
-ifneq (,$(filter $(DOCS_TARGET_ARGS),$(DOCGEN_TARGETS)))
+ifeq (,$(filter clean,$(DOCS_TARGET_ARGS)))
 docs-pre-build:
-	poetry config virtualenvs.create false
-	poetry install --no-root --only docs
-	@if [ -v CI_JOB_TOKEN ]; then \
-      poetry install --only-root; \
-  	fi
-	tangodocgen --auto -o $(DOCGEN_OUTPUT_DIR)
+	uv sync --frozen --group docs
+	uv run tangodocgen --auto -o $(DOCGEN_OUTPUT_DIR)
 endif
+
+# The index links the generated device interface pages, so generate them first.
+docs-build: docs-pre-build
 
 .PHONY: docs-pre-build
 
@@ -35,23 +32,15 @@ endif
 # PYTHON
 ###############################################
 
-include .make/python.mk
+include .make-uv/make/python-uv.mk
 
-PYTHON_LINE_LENGTH = 88
-PYTHON_TEST_FILE = tests
-PYTHON_VARS_AFTER_PYTEST = --forked -n 16
-PYTHON_VARS_BEFORE_PYTEST = timeout -k 120 -s INT 3000	# 50min t/o with 2min grace
+# Line length and the pydaq exclusions live in pyproject.toml, .flake8, .pylintrc
+# and mypy.ini. The pytest options live in pyproject.toml.
+# TODO: Not supported by ska-python-uv yet
+# PYTHON_VARS_BEFORE_PYTEST = timeout -k 120 -s INT 3000	# 50min t/o with 2min grace
 PYTHON_VARS_BEFORE_K8S_PYTEST = timeout -k 120 -s INT 3000
 
-PYTHON_SWITCHES_FOR_BLACK = --exclude=src/ska_low_mccs_daq/pydaq
-PYTHON_SWITCHES_FOR_ISORT = --skip-glob=src/ska_low_mccs_daq/pydaq
-PYTHON_SWITCHES_FOR_PYLINT = --ignore-paths=src/ska_low_mccs_daq/pydaq
-PYTHON_SWITCHES_FOR_FLAKE8 = --exclude=src/ska_low_mccs_daq/pydaq
-
-python-post-lint:
-	mypy --exclude src/ska_low_mccs_daq/pydaq/ --config-file mypy.ini src/ tests
-
-.PHONY: python-post-lint
+python-lint: mypy
 
 
 ###############################################

@@ -32,10 +32,10 @@
                 "editor.codeActionsOnSave": {
                     "source.organizeImports": true
                 },
-                "python.pythonPath": "/usr/bin/python3",
+                "python.defaultInterpreterPath": "/src/.venv/bin/python",
                 "python.testing.pytestEnabled": true,
                 "pylint.path": [
-                    "/usr/local/bin/pylint"
+                    "/src/.venv/bin/pylint"
                 ],
                 "[python]": {
                     "editor.defaultFormatter": "ms-python.black-formatter"
@@ -64,6 +64,10 @@
             ]
         }
     },
-    "postCreateCommand": "sudo poetry config virtualenvs.create false && sudo poetry install",
+    "containerEnv": {
+        "UV_CACHE_DIR": "/workspaces/ska-low-mccs-daq/.uvcache",
+        "UV_PROJECT_ENVIRONMENT": "/src/.venv"
+    },
+    "postCreateCommand": "sudo chown -R daqqer:daqqer /src && uv sync --locked",
     "postStartCommand": "sudo chown -R daqqer:daqqer /opt/aavs && sudo chown daqqer:daqqer /src/ -R"
 }
