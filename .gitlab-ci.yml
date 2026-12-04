@@ -61,8 +61,17 @@ include:
     - gitlab-ci/docs-build.yml
 
 sonar-scan:
+  needs: ["python-test"]   # wait for coverage report
   script:
     - sonar-scanner -Dsonar.host.url="${SONAR_HOST_URL}" || echo "allowed to fail"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      exists:
+        - sonar-project.properties
+    - exists:
+        - sonar-project.properties
+      when: manual
+      allow_failure: true
 
 cpp-test:
   rules:
