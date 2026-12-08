@@ -298,15 +298,17 @@ bool StationData::processPacket()
     // Ready from packet
     ring_buffer -> pull_ready();
 
-    metadata.beam_id[this->packet_index] = beam_id;
-    metadata.frequency_id[this->packet_index] = frequency_id;
-    metadata.logical_channel_id[this->packet_index] = logical_channel_id;
-    metadata.payload_length = payload_length;
-    metadata.packet_count[this->packet_index] = packet_counter;
-    metadata.scan_id[this->packet_index] = scan_id;
-    metadata.station_id = station_id;
-    metadata.subarray_id[this->packet_index] = subarray_id;
-    metadata.substation_id[this->packet_index] = substation_id;
+    if (this -> safe_callback == false || double_buffer->process_constructor == false) {
+        metadata.beam_id[this->packet_index] = beam_id;
+        metadata.frequency_id[this->packet_index] = frequency_id;
+        metadata.logical_channel_id[this->packet_index] = logical_channel_id;
+        metadata.payload_length = payload_length;
+        metadata.packet_count[this->packet_index] = packet_counter;
+        metadata.scan_id[this->packet_index] = scan_id;
+        metadata.station_id = station_id;
+        metadata.subarray_id[this->packet_index] = subarray_id;
+        metadata.substation_id[this->packet_index] = substation_id;
+    }
 
     if (this->packet_index<1024) {
         this->packet_index++;
