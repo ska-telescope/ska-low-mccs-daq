@@ -36,7 +36,11 @@ from tests.functional.conftest import (
     verify_bandpass_state,
 )
 from tests.harness import SpsTangoTestHarness, SpsTangoTestHarnessContext
-from tests.test_tools import assert_against_lrc_finished, execute_lrc_to_completion
+from tests.test_tools import (
+    assert_against_lrc_finished,
+    execute_lrc_to_completion,
+    wait_for_condition,
+)
 
 # TODO: [MCCS-1211] Workaround for ska-tango-testing bug.
 gc.disable()
@@ -259,6 +263,63 @@ class TestMccsDaqReceiver:
         assert "Stop" == cmd_id.split("_")[-1]
         assert_against_lrc_finished(device_under_test, cmd_id, "COMPLETED")
         poll_until_consumers_stopped(device_under_test)
+
+    def test_lrc_attributes_are_cleared_when_they_are_polled(
+        self: TestMccsDaqReceiver,
+        device_under_test: tango.DeviceProxy,
+    ) -> None:
+        """
+        Test that a finished LRC leaves lrcQueue and lrcExecuting while polled.
+
+        Regression test for SKB-1443. When a command finishes, the LRC
+        attributes ``lrcQueue`` and ``lrcExecuting`` are updated to an empty
+        list. If the attribute is polled, that update used to fail and the
+        attribute kept its previous value. The finished command then showed up
+        in ``lrcQueue`` and ``lrcExecuting`` as well as ``lrcFinished``.
+
+        :param device_under_test: fixture that provides a
+            :py:class:`tango.DeviceProxy` to the device under test, in a
+            :py:class:`tango.test_context.DeviceTestContext`.
+        """
+        lrc_attributes = ["lrcQueue", "lrcExecuting", "lrcFinished"]
+        device_under_test.adminMode = AdminMode.ONLINE
+        assert wait_for_condition(
+            lambda: device_under_test.state() == tango.DevState.ON, timeout=10
+        )
+        for attribute in lrc_attributes:
+            device_under_test.poll_attribute(attribute, 100)
+
+        try:
+            start_args = json.dumps(
+                {"modes_to_start": "DaqModes.INTEGRATED_CHANNEL_DATA"}
+            )
+            [_], [start_id] = device_under_test.Start(start_args)
+            assert_against_lrc_finished(device_under_test, start_id, "COMPLETED")
+            [_], [stop_id] = device_under_test.Stop()
+            assert_against_lrc_finished(device_under_test, stop_id, "COMPLETED")
+
+            # Both commands are finished. Allow time for the attributes to catch
+            # up, then check that nothing is reported as queued or executing.
+            wait_for_condition(
+                lambda: not device_under_test.lrcQueue
+                and not device_under_test.lrcExecuting,
+                timeout=5,
+            )
+            finished_ids = [
+                json.loads(lrc)["uid"] for lrc in device_under_test.lrcFinished
+            ]
+            queued = [json.loads(lrc)["uid"] for lrc in device_under_test.lrcQueue]
+            executing = [
+                json.loads(lrc)["uid"] for lrc in device_under_test.lrcExecuting
+            ]
+
+            assert start_id in finished_ids
+            assert stop_id in finished_ids
+            assert queued == []
+            assert executing == []
+        finally:
+            for attribute in lrc_attributes:
+                device_under_test.stop_poll_attribute(attribute)
 
     def test_daqLibrary(
         self: TestMccsDaqReceiver,

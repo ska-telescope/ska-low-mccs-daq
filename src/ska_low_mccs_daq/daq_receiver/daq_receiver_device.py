@@ -63,7 +63,6 @@ class MccsDaqReceiver(MccsBaseDevice[DaqComponentManager]):
     ReceiverInterface = device_property(
         dtype=str,
         mandatory=False,
-        # pylint: disable-next=line-too-long
         doc="The interface on which the DAQ receiver is listening for traffic.",  # noqa: E501
         default_value="",
     )
