@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <cfloat>
+#include <cstring>
 #include "StationData.h"
 #include "SPEAD.h"
 
@@ -59,7 +60,7 @@ bool StationData::initialiseConsumer(json configuration)
 
     // Create double buffer with enough channels for all subarrays:
     // channels are laid out as [slot_0_ch0 .. slot_0_chN | slot_1_ch0 .. slot_1_chN | ...]
-    double_buffer = new StationDoubleBuffer(nof_subarrays * nof_channels, nof_samples, nof_pols);
+    double_buffer = new StationDoubleBuffer(nof_subarrays * nof_channels, nof_samples, nof_pols, nof_pols*nof_channels, this -> safe_callback);
 
     // Create and start persister
     persister = new StationPersister(double_buffer);
@@ -287,34 +288,30 @@ bool StationData::processPacket()
     // channels [0, nof_channels), the second to [nof_channels, 2*nof_channels), etc.
     uint16_t compound_channel = subarray_slot * nof_channels + logical_channel_id;
 
-    if (this -> safe_callback == false || double_buffer->process_constructor == false) {
-        double_buffer -> write_data(compound_channel,
-                                    samples_in_packet,
-                                    packet_counter,
-                                    reinterpret_cast<uint16_t *>(payload + payload_offset),
-                                    packet_time);
-    }
+    double_buffer -> write_data(compound_channel,
+                                samples_in_packet,
+                                packet_counter,
+                                reinterpret_cast<uint16_t *>(payload + payload_offset),
+                                packet_time);
 
     // Ready from packet
     ring_buffer -> pull_ready();
 
-    if (this -> safe_callback == false || double_buffer->process_constructor == false) {
-        metadata.beam_id[this->packet_index] = beam_id;
-        metadata.frequency_id[this->packet_index] = frequency_id;
-        metadata.logical_channel_id[this->packet_index] = logical_channel_id;
-        metadata.payload_length = payload_length;
-        metadata.packet_count[this->packet_index] = packet_counter;
-        metadata.scan_id[this->packet_index] = scan_id;
-        metadata.station_id = station_id;
-        metadata.subarray_id[this->packet_index] = subarray_id;
-        metadata.substation_id[this->packet_index] = substation_id;
-    }
-
+    metadata.beam_id[this->packet_index] = beam_id;
+    metadata.frequency_id[this->packet_index] = frequency_id;
+    metadata.logical_channel_id[this->packet_index] = logical_channel_id;
+    metadata.payload_length = payload_length;
+    metadata.packet_count[this->packet_index] = packet_counter;
+    metadata.scan_id[this->packet_index] = scan_id;
+    metadata.station_id = station_id;
+    metadata.subarray_id[this->packet_index] = subarray_id;
+    metadata.substation_id[this->packet_index] = substation_id;
     if (this->packet_index<1024) {
-        this->packet_index++;
+    this->packet_index++;
     }
     else this->packet_index=0;
-        // All done, return
+
+    // All done, return
     return true;
 }
 
@@ -323,12 +320,13 @@ bool StationData::processPacket()
 // -------------------------------------------------------------------------------------------------------------
 
 // Default double buffer constructor
-StationDoubleBuffer::StationDoubleBuffer(uint16_t nof_channels, uint32_t nof_samples, uint8_t nof_pols, uint8_t nbuffers) :
-        nof_channels(nof_channels), nof_samples(nof_samples), nof_pols(nof_pols), nof_buffers(nbuffers)
+StationDoubleBuffer::StationDoubleBuffer(uint16_t nof_channels, uint32_t nof_samples, uint8_t nof_pols, uint32_t integratorsize,  bool safecallback, uint8_t nbuffers) :
+        nof_channels(nof_channels), nof_samples(nof_samples), nof_pols(nof_pols), integrator_size(integratorsize), safe_callback(safecallback), nof_buffers(nbuffers)
 {
-    process_constructor = false;
     // Make sure that nof_buffers is a power of 2
     nof_buffers = (uint8_t) pow(2, ceil(log2(nof_buffers)));
+    safe_callback = safecallback;
+    integrator_size = integratorsize;
 
     // Allocate the double buffer
     allocate_aligned((void **) &double_buffer, (size_t)CACHE_ALIGNMENT, nof_buffers * sizeof(StationBuffer));
@@ -567,9 +565,18 @@ void StationPersister::threadEntry()
         metadata.nof_packets=buffer->nof_packets;
         metadata.nof_saturations=buffer->nof_saturations;
         if (callback != nullptr) {
-            double_buffer->process_constructor = true;
-            callback(buffer->integrators, buffer->ref_time, static_cast<void *>(&metadata));
-            double_buffer->process_constructor = false;
+            if (double_buffer -> safe_callback == false) {
+                callback(buffer->integrators, buffer->ref_time, static_cast<void *>(&metadata));
+            }
+            else
+            {
+                double* integrators_copy = new double[double_buffer -> integrator_size];
+                StationMetadata* metadata_copy = new StationMetadata[1];
+                memcpy(integrators_copy, buffer->integrators, double_buffer -> integrator_size * sizeof(double));
+                memcpy(metadata_copy, &metadata, sizeof(StationMetadata));
+                callback(integrators_copy, uint64_t(buffer->ref_time), metadata_copy);
+            }
+
         }
         else
             LOG(INFO, "Received station beam");

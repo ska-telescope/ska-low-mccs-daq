@@ -59,7 +59,7 @@ class StationDoubleBuffer
 
 public:
     // Default constructor
-    StationDoubleBuffer(uint16_t nof_channels, uint32_t nof_samples, uint8_t nof_pols, uint8_t nbuffers = 6);
+    StationDoubleBuffer(uint16_t nof_channels, uint32_t nof_samples, uint8_t nof_pols, uint32_t integratorsize, bool safecallback=false, uint8_t nbuffers = 6);
 
     // Write data to buffer
     void write_data(uint16_t channel_id, uint32_t samples, uint64_t packet_counter,
@@ -77,7 +77,9 @@ public:
     // Tear down
     void tearDown();
 
-    std::atomic<bool> process_constructor {false};
+    bool safe_callback;
+
+    uint32_t integrator_size;
 
 private:
 

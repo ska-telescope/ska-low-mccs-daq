@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* [JANUS-544] Fix to safe callback for station beam DAQ mode 
 * [THORN-412] Migrate from Poetry to uv, with the ska-python-uv make targets and CI templates.
 * [THORN-810] Use the MccsBaseDevice method publish_health for pushing health events.
 * [THORN-810] Update ska-low-mccs-common to 4.11.0.
