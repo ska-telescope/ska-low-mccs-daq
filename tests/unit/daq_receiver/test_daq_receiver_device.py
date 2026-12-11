@@ -264,12 +264,20 @@ class TestMccsDaqReceiver:
         assert_against_lrc_finished(device_under_test, cmd_id, "COMPLETED")
         poll_until_consumers_stopped(device_under_test)
 
-    def test_lrc_attributes_are_cleared_when_they_are_polled(
+    @pytest.mark.parametrize(
+        "polled",
+        [
+            pytest.param(True, id="polled"),
+            pytest.param(False, id="not_polled"),
+        ],
+    )
+    def test_lrc_attributes_are_cleared_when_commands_finish(
         self: TestMccsDaqReceiver,
         device_under_test: tango.DeviceProxy,
+        polled: bool,
     ) -> None:
         """
-        Test that a finished LRC leaves lrcQueue and lrcExecuting while polled.
+        Test that a finished LRC leaves lrcQueue and lrcExecuting.
 
         Regression test for SKB-1443. When a command finishes, the LRC
         attributes ``lrcQueue`` and ``lrcExecuting`` are updated to an empty
@@ -277,17 +285,25 @@ class TestMccsDaqReceiver:
         attribute kept its previous value. The finished command then showed up
         in ``lrcQueue`` and ``lrcExecuting`` as well as ``lrcFinished``.
 
+        The test runs with the LRC attributes polled and not polled. The
+        not-polled case is the control: it passes without the fix, so a failure
+        of the polled case is down to polling.
+
         :param device_under_test: fixture that provides a
             :py:class:`tango.DeviceProxy` to the device under test, in a
             :py:class:`tango.test_context.DeviceTestContext`.
+        :param polled: whether to poll the LRC attributes.
         """
         lrc_attributes = ["lrcQueue", "lrcExecuting", "lrcFinished"]
         device_under_test.adminMode = AdminMode.ONLINE
         assert wait_for_condition(
             lambda: device_under_test.state() == tango.DevState.ON, timeout=10
         )
+        if polled:
+            for attribute in lrc_attributes:
+                device_under_test.poll_attribute(attribute, 100)
         for attribute in lrc_attributes:
-            device_under_test.poll_attribute(attribute, 100)
+            assert device_under_test.is_attribute_polled(attribute) == polled
 
         try:
             start_args = json.dumps(
@@ -315,11 +331,27 @@ class TestMccsDaqReceiver:
 
             assert start_id in finished_ids
             assert stop_id in finished_ids
+
+            # The symptom in SKB-1443: a command that is in lrcFinished is also
+            # still listed in lrcQueue or lrcExecuting.
+            queued_but_finished = [uid for uid in queued if uid in finished_ids]
+            executing_but_finished = [uid for uid in executing if uid in finished_ids]
+            assert queued_but_finished == [], (
+                f"Queued: {device_under_test.lrcQueue}, "
+                f"Finished: {device_under_test.lrcFinished}"
+            )
+            assert executing_but_finished == [], (
+                f"Executing: {device_under_test.lrcExecuting}, "
+                f"Finished: {device_under_test.lrcFinished}"
+            )
+
+            # Nothing else should be left either: both commands have finished.
             assert queued == []
             assert executing == []
         finally:
-            for attribute in lrc_attributes:
-                device_under_test.stop_poll_attribute(attribute)
+            if polled:
+                for attribute in lrc_attributes:
+                    device_under_test.stop_poll_attribute(attribute)
 
     def test_daqLibrary(
         self: TestMccsDaqReceiver,

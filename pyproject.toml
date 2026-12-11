@@ -10,8 +10,8 @@ requires-python = ">=3.10, <3.12"
 
 dependencies = [
     "pytango >= 10.3.2, <11.0.0",
-    # "ska-tango-base >= 1.6.1, <2.0.0",
-    "ska-tango-base @ git+https://gitlab.com/ska-telescope/ska-tango-base.git@skb-1443",
+    "ska-tango-base >= 1.6.1, <2.0.0",
+    #"ska-tango-base @ git+https://gitlab.com/ska-telescope/ska-tango-base.git@skb-1443",
     "ska-low-mccs-common >= 4.11.0, <5.0.0",
     "ska-ser-skuid >= 6.0.0, <7.0.0",
     "numpy >= 1.23.0, <2.0.0",
@@ -86,7 +86,7 @@ build-backend = "uv_build"
 # Temporary: force the SKB-1443 branch of ska-tango-base even though
 # ska-low-mccs-common pins ska-tango-base==1.6.1.
 override-dependencies = [
-    "ska-tango-base @ git+https://gitlab.com/ska-telescope/ska-tango-base.git@skb-1443",
+    #"ska-tango-base @ git+https://gitlab.com/ska-telescope/ska-tango-base.git@skb-1443",
 ]
 
 [[tool.uv.index]]

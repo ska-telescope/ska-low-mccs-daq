@@ -1,13 +1,10 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.10, <3.12"
 resolution-markers = [
     "python_full_version >= '3.11'",
     "python_full_version < '3.11'",
 ]
-
-[manifest]
-overrides = [{ name = "ska-tango-base", git = "https://gitlab.com/ska-telescope/ska-tango-base.git?rev=skb-1443" }]
 
 [[package]]
 name = "alabaster"
@@ -1504,7 +1501,7 @@ requires-dist = [
     { name = "ska-control-model", specifier = ">=1.0.0,<2.0.0" },
     { name = "ska-low-mccs-common", specifier = ">=4.11.0,<5.0.0" },
     { name = "ska-ser-skuid", specifier = ">=6.0.0,<7.0.0" },
-    { name = "ska-tango-base", git = "https://gitlab.com/ska-telescope/ska-tango-base.git?rev=skb-1443" },
+    { name = "ska-tango-base", specifier = ">=1.6.1,<2.0.0" },
     { name = "watchdog", specifier = ">=3.0.0,<4.0.0" },
 ]
 
@@ -1593,8 +1590,8 @@ wheels = [
 
 [[package]]
 name = "ska-tango-base"
-version = "1.8.0"
-source = { git = "https://gitlab.com/ska-telescope/ska-tango-base.git?rev=skb-1443#d53852c2766684cc7077a5bf3ba61986c141baa0" }
+version = "1.6.1"
+source = { registry = "https://artefact.skao.int/repository/pypi-internal/simple" }
 dependencies = [
     { name = "debugpy" },
     { name = "jsonschema" },
@@ -1603,6 +1600,10 @@ dependencies = [
     { name = "ska-control-model" },
     { name = "ska-ser-logging" },
     { name = "transitions" },
+]
+sdist = { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-tango-base/1.6.1/ska_tango_base-1.6.1.tar.gz", hash = "sha256:0dc25a265c005b7664d90c4aaa855df22578e24fe042c0e812b91d468736d7f8", size = 139529, upload-time = "2026-07-08T14:38:53.404Z" }
+wheels = [
+    { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-tango-base/1.6.1/ska_tango_base-1.6.1-py3-none-any.whl", hash = "sha256:8bc7eab1f826b652e7962afb76468210c5af9b025ecac205948c66518f3963c1", size = 173984, upload-time = "2026-07-08T14:38:52.942Z" },
 ]
 
 [[package]]
