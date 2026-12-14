@@ -24,6 +24,11 @@ dependencies = [
     "kubernetes >= 33.0.0, <34.0.0",
 ]
 
+[project.optional-dependencies]
+# The GPU correlator mode. The wheel needs CUDA 11.8 NVRTC and its headers, which the
+# image provides.
+gpu-correlator = ["ska-low-mccs-correlator == 0.1.0+dev.ce0d2be63"]
+
 [project.scripts]
 daq = "ska_low_mccs_daq:main"
 MccsDaqReceiver = "ska_low_mccs_daq.daq_receiver.daq_receiver_device:main"
@@ -90,6 +95,15 @@ url = "https://artefact.skao.int/repository/pypi-internal/simple"
 [[tool.uv.index]]
 name = "PyPI-public"
 url = "https://pypi.org/simple"
+
+# The package registry of the ska-low-mccs-correlator project, only for that package.
+[[tool.uv.index]]
+name = "ska-low-mccs-correlator"
+url = "https://gitlab.com/api/v4/projects/90270296/packages/pypi/simple"
+explicit = true
+
+[tool.uv.sources]
+ska-low-mccs-correlator = { index = "ska-low-mccs-correlator" }
 
 # Line length and pydaq exclusions moved here from the Makefile, because the
 # ska-python-uv lint targets do not take PYTHON_SWITCHES_FOR_* variables.

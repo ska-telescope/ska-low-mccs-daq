@@ -500,14 +500,17 @@ class MccsDaqReceiver(MccsBaseDevice[DaqComponentManager]):
                 expected_nof_packets = (nof_channels / channels_per_packet) * (
                     nof_antennas / antennas_per_packet
                 )
-            case "CORRELATOR_DATA":
+            case "CORRELATOR_DATA" | "GPU_CORRELATOR_DATA":
                 # Using this as xGPU requires 16 tiles hardcoded,
                 # but we'll still only get this many packets.
                 # So for environments with less that 16 tiles, the
                 # config would give an incorrect calculation.
                 nof_tiles = self.NumberOfTiles
                 nof_samples = int(config["nof_correlator_samples"])
-                samples_per_packet = 256
+                # Only the GPU correlator has this key. None means 256.
+                samples_per_packet = int(
+                    config.get("gpu_correlator_samples_per_packet") or 256
+                )
                 nof_antennas = int(config["nof_antennas"])
                 antennas_per_packet = 8
                 expected_nof_packets = (
@@ -534,7 +537,7 @@ class MccsDaqReceiver(MccsBaseDevice[DaqComponentManager]):
     def _update_relative_nof_samples(self, abs_nof_samples: int) -> None:
         config = self.component_manager.get_configuration()
         match self.component_manager.running_consumers[0][0]:
-            case "CORRELATOR_DATA":
+            case "CORRELATOR_DATA" | "GPU_CORRELATOR_DATA":
                 expected_nof_samples = int(config["nof_correlator_samples"])
             case _:
                 self.logger.debug(
@@ -554,7 +557,10 @@ class MccsDaqReceiver(MccsBaseDevice[DaqComponentManager]):
 
     def _update_correlator_time_util(self, correlator_time_taken: float) -> None:
         config = self.component_manager.get_configuration()
-        if self.component_manager.running_consumers[0][0] != "CORRELATOR_DATA":
+        if self.component_manager.running_consumers[0][0] not in {
+            "CORRELATOR_DATA",
+            "GPU_CORRELATOR_DATA",
+        }:
             self.logger.debug(
                 "Received correlator_time_taken for unsupported DAQ mode, "
                 "ignoring for health monitoring."
