@@ -32,6 +32,7 @@ class DaqModes(IntEnum):
     ANTENNA_BUFFER = 8
     RAW_STATION_BEAM = 10
     TC_CORRELATOR_DATA = 11
+    GPU_CORRELATOR_DATA = 12
 
 
 class DaqReceiver:
@@ -240,6 +241,12 @@ class DaqReceiver:
             "nof_channel_samples": 1024,
             "nof_correlator_samples": 1835008,
             "nof_correlator_channels": 1,
+            # GPU correlator settings. None keeps the default of ska-low-mccs-correlator.
+            "gpu_correlator_samples_per_packet": None,
+            "gpu_correlator_samples_per_chunk": None,
+            "gpu_correlator_rx_ring_mib": None,
+            "gpu_correlator_buffer_seconds": None,
+            "gpu_correlator_chunk_timeout_ms": None,
             "continuous_period": 0,
             "nof_beam_samples": 42,
             "nof_beam_channels": 384,
@@ -332,6 +339,9 @@ class DaqReceiver:
 
         # List of data persisters
         self._persisters = {}
+
+        # The ska_low_mccs_correlator.Correlator of the GPU correlator mode
+        self._gpu_correlator = None
 
         # Timestamp placeholders for append mode (otherwise we'd end up creating
         # a different file per callback
@@ -1573,6 +1583,131 @@ class DaqReceiver:
 
         self._logger.info("Started station beam data consumer")
 
+    def _gpu_correlator_callback(self, integration: Any) -> None:
+        """Persist one integration of the GPU correlator. It runs on a thread of the
+        correlator library.
+        :param integration: An ska_low_mccs_correlator.Integration"""
+
+        if not self._config["write_to_disk"]:
+            return
+
+        mode = DaqModes.GPU_CORRELATOR_DATA
+        channel_id = integration.channel
+
+        # The visibilities are already in the order of the correlation files
+        if mode not in self._timestamps:
+            self._timestamps[mode] = integration.timestamp
+        filename = self._persisters[mode].ingest_data(
+            append=True,
+            data_ptr=integration.visibilities.reshape(-1),
+            timestamp=self._timestamps[mode],
+            sampling_time=self._sampling_time[mode],
+            buffer_timestamp=integration.timestamp,
+            channel_id=channel_id,
+        )
+
+        # Call external callback if defined
+        if self._external_callbacks[mode] is not None:
+            self._external_callbacks[mode](
+                "gpu_correlator",
+                filename,
+                nof_packets=integration.nof_packets,
+                nof_samples=int(integration.valid_samples.max()),
+                correlator_time_taken=integration.gpu_h2d_ms
+                + integration.gpu_kernel_ms
+                + integration.gpu_d2h_ms,
+                host_to_device_copy_time=integration.gpu_h2d_ms,
+                correlator_solve_time=integration.gpu_kernel_ms,
+                device_to_host_copy_time=integration.gpu_d2h_ms,
+                station_ids={
+                    tile: int(station_id)
+                    for tile, station_id in enumerate(integration.station_ids)
+                    if station_id != 0
+                },
+            )
+
+        if self._config["logging"]:
+            self._logger.info(
+                "Received GPU correlated data for channel {}".format(channel_id)
+            )
+
+    def _correlation_persister(self) -> CorrelationFormatFileManager:
+        """Return a persister for single-channel correlation files"""
+        corr_file = CorrelationFormatFileManager(
+            root_path=self._config["directory"],
+            data_type="complex64",
+            observation_metadata=self._config["observation_metadata"],
+        )
+
+        nof_baselines = int(
+            (self._config["nof_tiles"] * self._config["nof_antennas"] + 1)
+            * 0.5
+            * self._config["nof_tiles"]
+            * self._config["nof_antennas"]
+        )
+
+        corr_file.set_metadata(
+            n_chans=1,
+            n_pols=self._config["nof_polarisations"],
+            n_samples=1,
+            n_antennas=self._config["nof_tiles"] * self._config["nof_antennas"],
+            n_stokes=self._config["nof_polarisations"]
+            * self._config["nof_polarisations"],
+            n_baselines=nof_baselines,
+            station_id=self._config["station_id"],
+            station_name=self._config["station_name"],
+        )
+        return corr_file
+
+    def _start_gpu_correlator(self, callback: Optional[Callable] = None) -> None:
+        """Start the GPU correlator. It receives with its own AF_PACKET socket, not
+        with the receiver of the DAQ library.
+        :param callback: Caller callback
+        """
+
+        try:
+            from ska_low_mccs_correlator import Correlator, CorrelatorConfig
+        except ImportError as e:
+            raise Exception(
+                "The GPU correlator mode needs the ska-low-mccs-correlator package, "
+                "from the gpu-correlator extra of ska-low-mccs-daq"
+            ) from e
+
+        mode = DaqModes.GPU_CORRELATOR_DATA
+        fields = {
+            "interface": self._config["receiver_interface"],
+            "ip": self._config["receiver_ip"],
+            "port": self._config["receiver_ports"][0],
+            "nof_tiles": self._config["nof_tiles"],
+            "samples_per_integration": self._config["nof_correlator_samples"],
+        }
+        for field in (
+            "samples_per_packet",
+            "samples_per_chunk",
+            "rx_ring_mib",
+            "buffer_seconds",
+            "chunk_timeout_ms",
+        ):
+            if self._config[f"gpu_correlator_{field}"] is not None:
+                fields[field] = self._config[f"gpu_correlator_{field}"]
+
+        self._persisters[mode] = self._correlation_persister()
+        self._sampling_time[mode] = self._config["nof_correlator_samples"] / float(
+            self._config["sampling_rate"]
+        )
+        self._external_callbacks[mode] = callback
+
+        # The constructor compiles the TCC kernel, which takes about a second
+        self._gpu_correlator = Correlator(
+            CorrelatorConfig(**fields),
+            self._gpu_correlator_callback,
+            logger=self._logger,
+        )
+        self._gpu_correlator.start()
+        self._running_consumers[mode] = True
+
+        self._logger.info("Started GPU correlator")
+
     def _start_tc_correlator(self, callback: Optional[Callable] = None) -> None:
         """Start TC correlator
         :param callback: Caller callback
@@ -1602,31 +1737,7 @@ class DaqReceiver:
         self._running_consumers[DaqModes.TC_CORRELATOR_DATA] = True
 
         # Create data persister
-        corr_file = CorrelationFormatFileManager(
-            root_path=self._config["directory"],
-            data_type="complex64",
-            observation_metadata=self._config["observation_metadata"],
-        )
-
-        nof_baselines = int(
-            (self._config["nof_tiles"] * self._config["nof_antennas"] + 1)
-            * 0.5
-            * self._config["nof_tiles"]
-            * self._config["nof_antennas"]
-        )
-
-        corr_file.set_metadata(
-            n_chans=1,
-            n_pols=self._config["nof_polarisations"],
-            n_samples=1,
-            n_antennas=self._config["nof_tiles"] * self._config["nof_antennas"],
-            n_stokes=self._config["nof_polarisations"]
-            * self._config["nof_polarisations"],
-            n_baselines=nof_baselines,
-            station_id=self._config["station_id"],
-            station_name=self._config["station_name"],
-        )
-        self._persisters[DaqModes.TC_CORRELATOR_DATA] = corr_file
+        self._persisters[DaqModes.TC_CORRELATOR_DATA] = self._correlation_persister()
 
         # Set sampling time
         self._sampling_time[DaqModes.TC_CORRELATOR_DATA] = self._config[
@@ -1866,6 +1977,22 @@ class DaqReceiver:
 
         self._logger.info("Stopped TC correlator")
 
+    def _stop_gpu_correlator(self) -> None:
+        """Stop the GPU correlator. It finishes the open integration and gives it to
+        the callback before it returns."""
+        try:
+            # Raises the error that stopped the GPU thread, if any
+            self._gpu_correlator.stop()
+        finally:
+            self._gpu_correlator = None
+            self._external_callbacks[DaqModes.GPU_CORRELATOR_DATA] = None
+            # The last integration sets the append timestamp again after stop_daq
+            # cleared it
+            self._timestamps.pop(DaqModes.GPU_CORRELATOR_DATA, None)
+            self._running_consumers[DaqModes.GPU_CORRELATOR_DATA] = False
+
+        self._logger.info("Stopped GPU correlator")
+
     def _stop_correlator(self) -> None:
         """Stop correlator consumer"""
         self._external_callbacks[DaqModes.CORRELATOR_DATA] = None
@@ -2025,6 +2152,10 @@ class DaqReceiver:
             if DaqModes.TC_CORRELATOR_DATA == mode:
                 self._start_tc_correlator(callbacks[i])
 
+            # Running in GPU correlator mode
+            if DaqModes.GPU_CORRELATOR_DATA == mode:
+                self._start_gpu_correlator(callbacks[i])
+
     def stop_daq(self) -> None:
         """Stop DAQ"""
 
@@ -2045,6 +2176,7 @@ class DaqReceiver:
             DaqModes.ANTENNA_BUFFER: self._stop_antenna_buffer_consumer,
             DaqModes.RAW_STATION_BEAM: self._stop_station_beam_acquisition,
             DaqModes.TC_CORRELATOR_DATA: self._stop_tc_correlator,
+            DaqModes.GPU_CORRELATOR_DATA: self._stop_gpu_correlator,
         }
 
         # Stop all running consumers

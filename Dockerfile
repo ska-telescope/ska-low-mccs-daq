@@ -36,14 +36,15 @@ RUN cmake -S /app/aavs-system/cdaq -B /app/aavs-system/build \
     && chown -R daqqer:daqqer "${DAQ_INSTALL}"
 
 # No dev group, because the venv goes into the runtime image. The project is not
-# editable, so the runtime image needs only the venv.
+# editable, so the runtime image needs only the venv. The gpu-correlator extra
+# holds the GPU correlator mode.
 WORKDIR /src
 COPY --chown=daqqer:daqqer README.md pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev --no-install-project
+RUN uv sync --locked --no-dev --extra gpu-correlator --no-install-project
 COPY --chown=daqqer:daqqer src ./src/
 
 # The DAQ writes in its working directory. /product is the ADR-55 mount point.
-RUN uv sync --locked --no-dev --no-editable \
+RUN uv sync --locked --no-dev --extra gpu-correlator --no-editable \
     && setcap cap_net_raw,cap_ipc_lock,cap_sys_nice,cap_sys_admin,cap_kill+ep /usr/bin/python3.10 \
     && chmod a+w /app \
     && mkdir -m 777 /product

@@ -59,6 +59,31 @@
             "default": 1,
             "description": "Number of channels to channelise into before correlation; used only in correlator mode"
         },
+        "gpu_correlator_samples_per_packet": {
+            "type": ["integer", "null"],
+            "default": null,
+            "description": "GPU correlator mode. Samples in one packet, 256 in burst mode and the n_samples of the request in continuous mode. Null keeps the default of ska-low-mccs-correlator"
+        },
+        "gpu_correlator_samples_per_chunk": {
+            "type": ["integer", "null"],
+            "default": null,
+            "description": "GPU correlator mode. Samples in one chunk of GPU work. Null keeps the default of ska-low-mccs-correlator"
+        },
+        "gpu_correlator_rx_ring_mib": {
+            "type": ["integer", "null"],
+            "default": null,
+            "description": "GPU correlator mode. Size of the AF_PACKET ring in MiB, a multiple of 4. Null keeps the default of ska-low-mccs-correlator"
+        },
+        "gpu_correlator_buffer_seconds": {
+            "type": ["number", "null"],
+            "default": null,
+            "description": "GPU correlator mode. Free chunks for the GPU stage, as seconds of data. Null keeps the default of ska-low-mccs-correlator"
+        },
+        "gpu_correlator_chunk_timeout_ms": {
+            "type": ["integer", "null"],
+            "default": null,
+            "description": "GPU correlator mode. With no packet for this time, the open chunks close. Null keeps the default of ska-low-mccs-correlator"
+        },
         "continuous_period": {
             "type": "integer",
             "default": 0,

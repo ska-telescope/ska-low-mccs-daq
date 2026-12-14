@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.10, <3.12"
 resolution-markers = [
     "python_full_version >= '3.11'",
@@ -1420,6 +1420,17 @@ wheels = [
 ]
 
 [[package]]
+name = "ska-low-mccs-correlator"
+version = "0.1.0+dev.ce0d2be63"
+source = { registry = "https://gitlab.com/api/v4/projects/90270296/packages/pypi/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+wheels = [
+    { url = "https://gitlab.com/api/v4/projects/90270296/packages/pypi/files/b5abb3a8c9616c769a474339aa81d8fecfaa72c5104c6ebefded9d04646044cc/ska_low_mccs_correlator-0.1.0+dev.ce0d2be63-cp310-cp310-manylinux_2_34_x86_64.whl", hash = "sha256:b5abb3a8c9616c769a474339aa81d8fecfaa72c5104c6ebefded9d04646044cc" },
+]
+
+[[package]]
 name = "ska-low-mccs-daq"
 version = "10.2.2"
 source = { editable = "." }
@@ -1437,6 +1448,11 @@ dependencies = [
     { name = "ska-ser-skuid" },
     { name = "ska-tango-base" },
     { name = "watchdog" },
+]
+
+[package.optional-dependencies]
+gpu-correlator = [
+    { name = "ska-low-mccs-correlator" },
 ]
 
 [package.dev-dependencies]
@@ -1500,10 +1516,12 @@ requires-dist = [
     { name = "singleton-decorator", specifier = "==1.0.0" },
     { name = "ska-control-model", specifier = ">=1.0.0,<2.0.0" },
     { name = "ska-low-mccs-common", specifier = ">=4.11.0,<5.0.0" },
+    { name = "ska-low-mccs-correlator", marker = "extra == 'gpu-correlator'", specifier = "==0.1.0+dev.ce0d2be63", index = "https://gitlab.com/api/v4/projects/90270296/packages/pypi/simple" },
     { name = "ska-ser-skuid", specifier = ">=6.0.0,<7.0.0" },
     { name = "ska-tango-base", specifier = ">=1.6.1,<2.0.0" },
     { name = "watchdog", specifier = ">=3.0.0,<4.0.0" },
 ]
+provides-extras = ["gpu-correlator"]
 
 [package.metadata.requires-dev]
 dev = [
