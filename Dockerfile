@@ -83,7 +83,10 @@ ENV VIRTUAL_ENV=/src/.venv \
     LANG=C.UTF-8 \
     GIT_PYTHON_REFRESH=quiet
 
-RUN ldconfig \
+# cudawrappers 1.0.0 in ska-low-mccs-correlator loads libnvrtc-builtins.so by its
+# unversioned name, which only the NVRTC dev package provides.
+RUN ln -s libnvrtc-builtins.so.11.8 /usr/local/cuda/targets/x86_64-linux/lib/libnvrtc-builtins.so \
+    && ldconfig \
     && setcap cap_net_raw,cap_ipc_lock,cap_sys_nice,cap_sys_admin,cap_kill+ep /usr/bin/python3.10
 
 EXPOSE 4660/udp
