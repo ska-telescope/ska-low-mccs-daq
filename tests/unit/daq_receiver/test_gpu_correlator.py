@@ -118,18 +118,28 @@ def daq_fixture(tmp_path: Path) -> DaqReceiver:
     return daq
 
 
+@pytest.mark.parametrize(
+    ("mode", "name"),
+    [
+        (DaqModes.GPU_CORRELATOR_DATA, "gpu_correlator"),
+        # For a quick test, the GPU correlator replaces the TCC consumer.
+        (DaqModes.TC_CORRELATOR_DATA, "tc_correlator"),
+    ],
+)
 def test_gpu_correlator_writes_and_reports_each_integration(
-    correlator_package: types.ModuleType, daq: DaqReceiver
+    correlator_package: types.ModuleType, daq: DaqReceiver, mode: DaqModes, name: str
 ) -> None:
     """
     Test the GPU correlator mode from start to stop.
 
     :param correlator_package: the fake ska_low_mccs_correlator package.
     :param daq: the DaqReceiver under test.
+    :param mode: the mode that runs the GPU correlator.
+    :param name: the data mode in the reports.
     """
     reports: list[tuple[tuple, dict]] = []
     daq.start_daq(
-        DaqModes.GPU_CORRELATOR_DATA,
+        mode,
         callbacks=lambda *args, **kwargs: reports.append((args, kwargs)),
     )
     correlator = daq._gpu_correlator
@@ -145,18 +155,18 @@ def test_gpu_correlator_writes_and_reports_each_integration(
     }
     assert correlator.packets is None
     assert correlator.logger is daq._logger
-    assert daq._running_consumers[DaqModes.GPU_CORRELATOR_DATA]
+    assert daq._running_consumers[mode]
 
     first = make_integration(100, 1000.0)
     correlator.on_integration(first)
     daq._stop_gpu_correlator()  # stop_daq also stops the receiver of the DAQ library
 
     assert not correlator.running
-    assert not daq._running_consumers[DaqModes.GPU_CORRELATOR_DATA]
-    assert DaqModes.GPU_CORRELATOR_DATA not in daq._timestamps
+    assert not daq._running_consumers[mode]
+    assert mode not in daq._timestamps
     assert len(reports) == 2  # the last one comes from stop
-    (mode, filename), attributes = reports[0]
-    assert mode == "gpu_correlator"
+    (data_mode, filename), attributes = reports[0]
+    assert data_mode == name
     assert attributes == {
         "nof_packets": 28672,
         "nof_samples": 1835008,

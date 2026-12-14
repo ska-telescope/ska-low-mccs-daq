@@ -340,8 +340,10 @@ class DaqReceiver:
         # List of data persisters
         self._persisters = {}
 
-        # The ska_low_mccs_correlator.Correlator of the GPU correlator mode
+        # The ska_low_mccs_correlator.Correlator of the GPU correlator mode, and the
+        # mode it runs as. For a quick test, TC_CORRELATOR_DATA also runs it.
         self._gpu_correlator = None
+        self._gpu_correlator_mode = DaqModes.GPU_CORRELATOR_DATA
 
         # Timestamp placeholders for append mode (otherwise we'd end up creating
         # a different file per callback
@@ -1591,7 +1593,7 @@ class DaqReceiver:
         if not self._config["write_to_disk"]:
             return
 
-        mode = DaqModes.GPU_CORRELATOR_DATA
+        mode = self._gpu_correlator_mode
         channel_id = integration.channel
 
         # The visibilities are already in the order of the correlation files
@@ -1609,7 +1611,11 @@ class DaqReceiver:
         # Call external callback if defined
         if self._external_callbacks[mode] is not None:
             self._external_callbacks[mode](
-                "gpu_correlator",
+                (
+                    "tc_correlator"
+                    if mode == DaqModes.TC_CORRELATOR_DATA
+                    else "gpu_correlator"
+                ),
                 filename,
                 nof_packets=integration.nof_packets,
                 nof_samples=int(integration.valid_samples.max()),
@@ -1659,10 +1665,16 @@ class DaqReceiver:
         )
         return corr_file
 
-    def _start_gpu_correlator(self, callback: Optional[Callable] = None) -> None:
+    def _start_gpu_correlator(
+        self,
+        callback: Optional[Callable] = None,
+        mode: DaqModes = DaqModes.GPU_CORRELATOR_DATA,
+    ) -> None:
         """Start the GPU correlator. It receives with its own AF_PACKET socket, not
         with the receiver of the DAQ library.
         :param callback: Caller callback
+        :param mode: The mode it runs as. With TC_CORRELATOR_DATA it replaces the
+            TCC consumer, and it reports its data as tc_correlator.
         """
 
         try:
@@ -1673,7 +1685,7 @@ class DaqReceiver:
                 "from the gpu-correlator extra of ska-low-mccs-daq"
             ) from e
 
-        mode = DaqModes.GPU_CORRELATOR_DATA
+        self._gpu_correlator_mode = mode
         fields = {
             "interface": self._config["receiver_interface"],
             "ip": self._config["receiver_ip"],
@@ -1984,12 +1996,13 @@ class DaqReceiver:
             # Raises the error that stopped the GPU thread, if any
             self._gpu_correlator.stop()
         finally:
+            mode = self._gpu_correlator_mode
             self._gpu_correlator = None
-            self._external_callbacks[DaqModes.GPU_CORRELATOR_DATA] = None
+            self._external_callbacks[mode] = None
             # The last integration sets the append timestamp again after stop_daq
             # cleared it
-            self._timestamps.pop(DaqModes.GPU_CORRELATOR_DATA, None)
-            self._running_consumers[DaqModes.GPU_CORRELATOR_DATA] = False
+            self._timestamps.pop(mode, None)
+            self._running_consumers[mode] = False
 
         self._logger.info("Stopped GPU correlator")
 
@@ -2148,9 +2161,10 @@ class DaqReceiver:
             if DaqModes.RAW_STATION_BEAM == mode:
                 self._start_station_beam_acquisition()
 
-            # Running in TC correlator mode
+            # Running in TC correlator mode. For a quick test, the GPU correlator
+            # replaces the TCC consumer, so spshw and MCCS need no change.
             if DaqModes.TC_CORRELATOR_DATA == mode:
-                self._start_tc_correlator(callbacks[i])
+                self._start_gpu_correlator(callbacks[i], DaqModes.TC_CORRELATOR_DATA)
 
             # Running in GPU correlator mode
             if DaqModes.GPU_CORRELATOR_DATA == mode:
@@ -2175,7 +2189,7 @@ class DaqReceiver:
             DaqModes.CORRELATOR_DATA: self._stop_correlator,
             DaqModes.ANTENNA_BUFFER: self._stop_antenna_buffer_consumer,
             DaqModes.RAW_STATION_BEAM: self._stop_station_beam_acquisition,
-            DaqModes.TC_CORRELATOR_DATA: self._stop_tc_correlator,
+            DaqModes.TC_CORRELATOR_DATA: self._stop_gpu_correlator,
             DaqModes.GPU_CORRELATOR_DATA: self._stop_gpu_correlator,
         }
 
