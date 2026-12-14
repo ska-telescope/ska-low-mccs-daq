@@ -54,10 +54,16 @@ include:
   - project: 'ska-telescope/templates-repository'
     file: 'gitlab-ci/includes/sonar-scan.gitlab-ci.yml'
 
-  # Python lint, build, test and publish, and docs, with uv
+  # Publish with per-job CAR credentials from Vault
+  - project: 'ska-telescope/templates-repository'
+    file: 'gitlab-ci/includes/python-uv-publish.gitlab-ci.yml'
+
+  # Python lint, build and test, and docs, with uv
   - project: ska-telescope/ska-python-uv
     file:
-    - gitlab-ci/python.yml
+    - gitlab-ci/python-lint.yml
+    - gitlab-ci/python-build.yml
+    - gitlab-ci/python-test.yml
     - gitlab-ci/docs-build.yml
 
 sonar-scan:

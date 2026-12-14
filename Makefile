@@ -32,6 +32,11 @@ docs-build: docs-pre-build
 # PYTHON
 ###############################################
 
+# The templates-repository publish jobs run "make help" and "make python-publish",
+# so .make's python-uv.mk is included for those goals only.
+ifneq (,$(filter python-publish help,$(firstword $(MAKECMDGOALS))))
+include .make/python-uv.mk
+endif
 include .make-uv/make/python-uv.mk
 
 # Line length and the pydaq exclusions live in pyproject.toml, .flake8, .pylintrc
