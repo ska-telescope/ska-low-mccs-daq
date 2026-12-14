@@ -16,18 +16,21 @@
 #include "Utils.h"
 #include "DAQ.h"
 
+// Number of packet header slots kept in StationMetadata. Must match StationMetadata in pydaq.
+constexpr int STATION_METADATA_SLOTS = 1024;
+
 struct StationMetadata
 {
     uint32_t nof_packets = 0;
     uint32_t nof_saturations = 0;
-    uint64_t packet_count[1024];
+    uint64_t packet_count[STATION_METADATA_SLOTS];
     uint64_t payload_length=0;
-    uint64_t scan_id[1024];
-    uint16_t logical_channel_id[1024];
-    uint16_t beam_id[1024];
-    uint16_t frequency_id[1024];
-    uint8_t substation_id[1024];
-    uint8_t subarray_id[1024];
+    uint64_t scan_id[STATION_METADATA_SLOTS];
+    uint16_t logical_channel_id[STATION_METADATA_SLOTS];
+    uint16_t beam_id[STATION_METADATA_SLOTS];
+    uint16_t frequency_id[STATION_METADATA_SLOTS];
+    uint8_t substation_id[STATION_METADATA_SLOTS];
+    uint8_t subarray_id[STATION_METADATA_SLOTS];
     uint16_t station_id;
 };
 

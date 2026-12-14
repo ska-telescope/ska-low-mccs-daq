@@ -287,7 +287,11 @@ bool StationData::processPacket()
     // channels [0, nof_channels), the second to [nof_channels, 2*nof_channels), etc.
     uint16_t compound_channel = subarray_slot * nof_channels + logical_channel_id;
 
-    if (this -> safe_callback == false || double_buffer->process_constructor == false) {
+    // When safe_callback is set, skip both the data and the header while the persister is in
+    // its callback, so the callback sees a buffer and headers that do not change under it.
+    bool record_packet = (this -> safe_callback == false || double_buffer->process_constructor == false);
+
+    if (record_packet) {
         double_buffer -> write_data(compound_channel,
                                     samples_in_packet,
                                     packet_counter,
@@ -298,21 +302,22 @@ bool StationData::processPacket()
     // Ready from packet
     ring_buffer -> pull_ready();
 
-    metadata.beam_id[this->packet_index] = beam_id;
-    metadata.frequency_id[this->packet_index] = frequency_id;
-    metadata.logical_channel_id[this->packet_index] = logical_channel_id;
-    metadata.payload_length = payload_length;
-    metadata.packet_count[this->packet_index] = packet_counter;
-    metadata.scan_id[this->packet_index] = scan_id;
-    metadata.station_id = station_id;
-    metadata.subarray_id[this->packet_index] = subarray_id;
-    metadata.substation_id[this->packet_index] = substation_id;
+    if (record_packet) {
+        metadata.beam_id[this->packet_index] = beam_id;
+        metadata.frequency_id[this->packet_index] = frequency_id;
+        metadata.logical_channel_id[this->packet_index] = logical_channel_id;
+        metadata.payload_length = payload_length;
+        metadata.packet_count[this->packet_index] = packet_counter;
+        metadata.scan_id[this->packet_index] = scan_id;
+        metadata.station_id = station_id;
+        metadata.subarray_id[this->packet_index] = subarray_id;
+        metadata.substation_id[this->packet_index] = substation_id;
 
-    if (this->packet_index<1024) {
-        this->packet_index++;
+        // Advance only when a header was recorded
+        this->packet_index = (this->packet_index + 1) % STATION_METADATA_SLOTS;
     }
-    else this->packet_index=0;
-        // All done, return
+
+    // All done, return
     return true;
 }
 
