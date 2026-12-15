@@ -1,7 +1,9 @@
 # Version History
 
-## Unreleased
+## 10.2.3
 
+* [JANUS-544] Add the unversioned `libnvrtc-builtins.so` link to the runtime image. cudawrappers, which the TCC correlator uses, loads the library by that name.
+* [JANUS-544] Fix the TCC correlator in the slim runtime image. NVRTC could not find the CUDA headers, so the TCC consumer failed to start. The image now has the `/usr/local/cuda/include` link that TCC looks for.
 * [JANUS-544] With `safe_callback` set, the station beam consumer no longer writes SPEAD header metadata during the callback, so the callback sees headers that match the data. The header index now advances only when a header is written.
 * [JANUS-544] Fix an out-of-bounds write in the station beam consumer SPEAD metadata. The header index reached 1024, one past the end of the metadata arrays, which overwrote the first entry of the next field.
 * [THORN-412] Migrate from Poetry to uv, with the ska-python-uv make targets and CI templates.

@@ -66,7 +66,9 @@ RUN apt-get update \
     && useradd --uid 1000 --create-home --home-dir /home/daqqer daqqer \
     && mkdir -m 777 /app /product
 
-# TCC compiles its kernel with NVRTC, which looks for these headers beside libnvrtc.
+# TCC compiles its kernel with NVRTC and needs these headers. It looks for include/cuda.h
+# in each parent of the libnvrtc path. The libtcc RUNPATH loads libnvrtc from
+# /usr/local/cuda/lib64, so the headers must also be at /usr/local/cuda/include.
 COPY --from=build /usr/local/cuda/targets/x86_64-linux/include \
                   /usr/local/cuda-11.8/targets/x86_64-linux/include
 COPY --from=build /usr/local/lib/libxgpu.so /usr/local/lib/
@@ -82,7 +84,11 @@ ENV VIRTUAL_ENV=/src/.venv \
     LANG=C.UTF-8 \
     GIT_PYTHON_REFRESH=quiet
 
-RUN ldconfig \
+# cudawrappers 1.0.0, which TCC uses, loads libnvrtc-builtins.so by its unversioned
+# name, which only the NVRTC dev package provides.
+RUN ln -s libnvrtc-builtins.so.11.8 /usr/local/cuda/targets/x86_64-linux/lib/libnvrtc-builtins.so \
+    && ln -s targets/x86_64-linux/include /usr/local/cuda-11.8/include \
+    && ldconfig \
     && setcap cap_net_raw,cap_ipc_lock,cap_sys_nice,cap_sys_admin,cap_kill+ep /usr/bin/python3.10
 
 EXPOSE 4660/udp
