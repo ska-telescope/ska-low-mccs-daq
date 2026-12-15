@@ -98,10 +98,6 @@ bool TensorCorrelatorData::processPacket()
     {
         // Request timed out, finish any pending writes
         double_buffer->finish_write();
-
-        // Reset rollover counters
-        rollover_counter = 0;
-        reference_counter = 0;
         return false;
     }
 
@@ -120,7 +116,6 @@ bool TensorCorrelatorData::processPacket()
     uint16_t nof_included_antennas = 0;
     uint16_t tile_id = 0;
     uint16_t station_id = 0;
-    uint8_t pol_id = 0;
     uint32_t payload_offset = 0;
 
     // Get the number of items and get a pointer to the packet payload
@@ -175,7 +170,6 @@ bool TensorCorrelatorData::processPacket()
             uint64_t val = SPEAD_ITEM_ADDR(item);
             station_id = (uint16_t)((val >> 16) & 0xFFFF);
             tile_id = (uint16_t)((val >> 32) & 0xFF);
-            pol_id = (uint8_t)(val & 0xFF);
             break;
         }
         case 0x3300: // Payload offset
@@ -199,19 +193,9 @@ bool TensorCorrelatorData::processPacket()
     samples_in_packet = (uint32_t)((payload_length - payload_offset) /
                                    (nof_included_antennas * nof_pols * nof_included_channels * sizeof(uint16_t)));
 
-    // Check whether packet counter has rolled over
-    if (packet_counter == 0 && pol_id == 0)
-        rollover_counter += 1;
-
-    // Multiply packet_counter by rollover counts
-    packet_counter += rollover_counter << 24;
-
-    // Update packet index
-    if (reference_counter == 0)
-        reference_counter = packet_counter;
-
-    // Assigned correct packet index
-    packet_index = static_cast<uint32_t>((packet_counter - reference_counter) % (this->nof_samples / samples_in_packet));
+    // The TPM clears the counter when the stream starts, so the counter gives
+    // the index of the packet in its integration
+    packet_index = packet_counter % (this->nof_samples / samples_in_packet);
 
     if (this->nof_channels == 1)
         // Write packet data to double buffer

@@ -23,6 +23,17 @@ target_include_directories(test_double_buffer BEFORE PRIVATE ${AAVS_DAQ_SRC})
 target_link_libraries(test_double_buffer PRIVATE GTest::gtest_main aavsdaq)
 gtest_discover_tests(test_double_buffer)
 
+# ── Correlator sweep test ────────────────────────────────────────────────────────
+# Feeds DoubleBuffer a burst sweep indexed as the correlator consumers do it,
+# without the correlators themselves.
+add_executable(test_correlator_sweep
+    test_correlator_sweep.cpp
+    ${CDAQ_SRC}/DoubleBuffer.cpp
+)
+target_include_directories(test_correlator_sweep BEFORE PRIVATE ${AAVS_DAQ_SRC})
+target_link_libraries(test_correlator_sweep PRIVATE GTest::gtest_main aavsdaq)
+gtest_discover_tests(test_correlator_sweep)
+
 # ── Raw antenna data consumer test ───────────────────────────────────────────────
 # Drives RawData's processPacket()/callback path for 8-bit and 16-bit samples.
 add_executable(test_raw_data

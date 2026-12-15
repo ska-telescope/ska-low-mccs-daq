@@ -128,10 +128,6 @@ private:
     // Pointer to CrossCorrelator;
     CrossCorrelator *cross_correlator;
 
-    // Reference packet counter
-    size_t reference_counter = 0;
-    uint32_t rollover_counter = 0;
-
     // Data setup
     uint16_t nof_antennas = 0;        // Number of antennas per tile
     uint8_t  nof_pols = 0;            // Number of polarisations

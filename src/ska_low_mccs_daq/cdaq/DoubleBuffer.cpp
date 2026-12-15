@@ -140,8 +140,17 @@ void DoubleBuffer::write_data_single_channel(uint16_t start_antenna, uint16_t no
                                              uint32_t packet_index, uint32_t samples,
                               uint16_t *data_ptr, double timestamp, uint8_t tile_id, uint16_t station_id)
 {
+    // Check whether the current producer buffer is empty. A released buffer
+    // has ref_time DBL_MAX, so this check comes before the ref_time check.
+    if (this -> double_buffer[this->producer].channel == -1)
+    {
+        // Set channel of this buffer
+        this -> double_buffer[this->producer].channel = channel;
+        this -> double_buffer[this->producer].index = packet_index;
+    }
+
     // Adding to previous buffer
-    if (this -> double_buffer[this->producer].ref_time > timestamp)
+    else if (this -> double_buffer[this->producer].ref_time > timestamp)
     {
         int local_producer = (this -> producer == 0) ? this->nbuffers - 1 : (this->producer - 1);
         this->copy_data(local_producer, start_antenna, nof_included_antennas,
@@ -151,16 +160,13 @@ void DoubleBuffer::write_data_single_channel(uint16_t start_antenna, uint16_t no
         return;
     }
 
-    // Check whether the current consumer buffer is empty
-    else if (this -> double_buffer[this->producer].channel == -1)
-    {
-        // Set channel of this buffer
-        this -> double_buffer[this->producer].channel = channel;
-        this -> double_buffer[this->producer].index = packet_index;
-    }
-
-    // Check if current buffer's channel and data channel match
-    else if (packet_index == 0 && timestamp >= this -> double_buffer[this->producer].ref_time + (nof_samples - 1) * 1.08e-6)
+    // A packet with index 0 starts the next integration when a full integration
+    // has gone by. The first packet of the buffer has index `index`, so the
+    // integration started that many packets before ref_time.
+    else if (packet_index == 0 &&
+             timestamp >= this -> double_buffer[this->producer].ref_time +
+                          (static_cast<double>(nof_samples) - 1 -
+                           static_cast<double>(this -> double_buffer[this->producer].index) * samples) * 1.08e-6)
     {
         // We have skipped buffer borders, mark
         // previous buffer as ready and switch to next one
