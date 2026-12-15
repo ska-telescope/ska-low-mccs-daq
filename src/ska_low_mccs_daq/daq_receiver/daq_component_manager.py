@@ -254,7 +254,7 @@ class DaqComponentManager(TaskExecutorComponentManager):
         self._data_rate_thread = threading.Thread(
             target=self._measure_data_rate, args=[1], name="DataRateMonitor"
         )
-        self.start_data_rate_monitor()
+        self._data_rate_thread.start()
 
     def get_external_ip(self, logger: logging.Logger) -> str:
         """
@@ -1274,37 +1274,6 @@ class DaqComponentManager(TaskExecutorComponentManager):
                     if self._measure_data_rate_event.wait(1):
                         break
             self.logger.info("Stopped net IO sampling.")
-
-    def start_data_rate_monitor(
-        self: DaqComponentManager,
-        interval: float = 0,
-        task_callback: TaskCallbackType | None = None,
-    ) -> None:
-        """
-        Start the data rate monitor on the receiver interface.
-
-        :param interval: delay before starting the data rate monitor. Defaults to 0.
-        :param task_callback: Update task state, defaults to None.
-        """
-        if interval != 0:
-            # TODO: THORN-496 has been created to implement this missing functionality.
-            self.logger.debug(
-                "An interval was defined, but this is not implemented in code"
-            )
-        if self._data_rate_thread.is_alive():
-            if task_callback:
-                task_callback(
-                    status=TaskStatus.REJECTED,
-                    result=(ResultCode.REJECTED, "Already measuring data rate."),
-                )
-            return
-        self._measure_data_rate_event.clear()
-        self._data_rate_thread.start()
-        if task_callback:
-            task_callback(
-                status=TaskStatus.COMPLETED,
-                result=(ResultCode.OK, "Data rate measurement started."),
-            )
 
     def stop_data_rate_monitor(
         self: DaqComponentManager,

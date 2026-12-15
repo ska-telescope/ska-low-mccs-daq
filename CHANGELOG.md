@@ -1,5 +1,9 @@
 # Version History
 
+## Unreleased
+
+* [THORN-496] Remove the `StartDataRateMonitor` command from MccsDaqReceiver.
+
 ## 10.2.3
 
 * [JANUS-544] Add the unversioned `libnvrtc-builtins.so` link to the runtime image. cudawrappers, which the TCC correlator uses, loads the library by that name.
