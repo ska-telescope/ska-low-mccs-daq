@@ -1,6 +1,10 @@
 # Version History
 
+## Unreleased
+* [THORN-831] Update submodules
+
 ## 10.2.3
+
 
 * [JANUS-544] Add the unversioned `libnvrtc-builtins.so` link to the runtime image. cudawrappers, which the TCC correlator uses, loads the library by that name.
 * [JANUS-544] Fix the TCC correlator in the slim runtime image. NVRTC could not find the CUDA headers, so the TCC consumer failed to start. The image now has the `/usr/local/cuda/include` link that TCC looks for.

@@ -21,7 +21,7 @@ from ska_tango_testing.mock.tango import MockTangoEventCallbackGroup
 
 from tests.harness import SpsTangoTestHarnessContext
 
-from ..test_tools import retry_communication
+from ..test_tools import assert_against_lrc_finished, retry_communication
 
 gc.disable()
 
@@ -92,7 +92,11 @@ def given_a_daq_receiver(
         )
 
     if daq_receiver.scanStatus == "Active":
-        daq_receiver.Stop()
+        # Stop is a long running command: wait for it to complete, otherwise
+        # the subsequent Configure races it and is rejected as "during scan".
+        _, [cmd_id] = daq_receiver.Stop()
+        assert_against_lrc_finished(daq_receiver, cmd_id, "COMPLETED")
+        assert daq_receiver.scanStatus == "Inactive"
 
     yield daq_receiver
 

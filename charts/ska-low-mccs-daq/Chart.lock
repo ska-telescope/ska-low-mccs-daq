@@ -1,6 +1,6 @@
 dependencies:
 - name: ska-tango-devices
   repository: https://artefact.skao.int/repository/helm-internal
-  version: 0.17.0
-digest: sha256:117d0ffb1160dc06c74e950344d9d37a9ecf729e32b53939702e544c2ae47bfb
-generated: "2026-10-15T13:00:56.710402+08:00"
+  version: 0.19.1
+digest: sha256:fa3e5a9d2ecc7296445b52138cbde7774cbdbc5db451b183475eae79f9885d79
+generated: "2026-12-15T12:04:08.921163351Z"
