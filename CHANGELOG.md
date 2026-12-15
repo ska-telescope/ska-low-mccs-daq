@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-* [SPRTS-1378] Fix the correlator consumers putting part of one channel into the integration of the next channel during a burst sweep. The packet index is now the SPEAD packet counter modulo the packets in an integration, because the TPM clears the counter when the stream starts. Before this fix, a packet with counter 0 was taken as a counter rollover, so with 16 tiles up to 43% of each integration came from the next channel.
+* [SPRTS-1378] Fix the correlator consumers putting part of one channel into the integration of the next channel during a burst sweep. The packet index is now the position of the packet in its stream modulo the packets in an integration, because the TPM clears the SPEAD packet counter when the stream starts. The position counts on across the 24-bit counter wrap, which a continuous capture reaches after about 77 minutes. Before this fix, a packet with counter 0 was taken as a counter rollover, so with 16 tiles up to 43% of each integration came from the next channel.
 * [SPRTS-1378] The correlator double buffer now switches integration on time when the first packets of a stream are lost.
 * [SPRTS-1378] The correlator double buffer no longer sends every packet to the previous buffer when a new stream starts in a released buffer.
 

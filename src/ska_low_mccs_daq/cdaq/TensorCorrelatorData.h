@@ -112,6 +112,9 @@ private:
     // Pointer to CrossCorrelator;
     TensorCrossCorrelator *cross_correlator;
 
+    // Position in its stream of the last packet
+    uint64_t last_position = 0;
+
     // Data setup
     uint16_t nof_antennas = 0; // Number of antennas per tile
     uint8_t nof_pols = 0;      // Number of polarisations

@@ -95,6 +95,9 @@ bool CorrelatorData::processPacket()
     if (packet_size == SIZE_MAX) {
         // Request timed out, finish any pending writes
         double_buffer->finish_write();
+
+        // The next packets start a new stream
+        last_position = 0;
         return false;
     }
 
@@ -190,9 +193,10 @@ bool CorrelatorData::processPacket()
     samples_in_packet = (uint32_t) ((payload_length - payload_offset) /
                                     (nof_included_antennas * nof_pols * nof_included_channels * sizeof(uint16_t)));
         
-    // The TPM clears the counter when the stream starts, so the counter gives
-    // the index of the packet in its integration
-    packet_index = packet_counter % (this->nof_samples / samples_in_packet);
+    // The TPM clears the counter when the stream starts, so the position of the
+    // packet in the stream gives its index in its integration
+    last_position = packet_position(last_position, packet_counter);
+    packet_index = static_cast<uint32_t>(last_position % (this->nof_samples / samples_in_packet));
 
    if (this->nof_channels == 1)
         // Write packet data to double buffer

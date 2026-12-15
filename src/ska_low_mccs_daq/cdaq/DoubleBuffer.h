@@ -21,6 +21,21 @@
 // The SPEAD tile ID field is 8 bits wide, so tile IDs are always lower than this
 constexpr uint16_t MAX_TILES = 256;
 
+// Give the position of a packet in its stream from its 24-bit SPEAD packet
+// counter and the position of the last packet. The counter wraps after 2^24
+// packets, so the position is the value nearest the last position. All streams
+// send at the same rate, so their counters are much nearer than half the range.
+inline uint64_t packet_position(uint64_t last_position, uint32_t packet_counter)
+{
+    constexpr uint64_t COUNTER_RANGE = 1ull << 24;
+    uint64_t position = (last_position & ~(COUNTER_RANGE - 1)) | packet_counter;
+    if (position + COUNTER_RANGE / 2 < last_position)
+        position += COUNTER_RANGE;
+    else if (position > last_position + COUNTER_RANGE / 2 && position >= COUNTER_RANGE)
+        position -= COUNTER_RANGE;
+    return position;
+}
+
 // Represents a single buffer in the double (or more) buffering system
 struct Buffer
 {
