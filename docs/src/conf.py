@@ -107,6 +107,7 @@ extensions = [
     "sphinx_autodoc_typehints",
     "sphinxcontrib.plantuml",
     "sphinx_last_updated_by_git",
+    "myst_parser",
 ]
 autoclass_content = "class"
 plantuml_syntax_error_image = True
