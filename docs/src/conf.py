@@ -7,6 +7,7 @@ Standard sphinx config file.
 
 import os
 import sys
+from datetime import timezone
 
 # WORKAROUND: https://github.com/sphinx-doc/sphinx/issues/9243
 import sphinx.builders.html
@@ -111,7 +112,7 @@ extensions = [
 ]
 autoclass_content = "class"
 plantuml_syntax_error_image = True
-git_last_updated_timezone = "UTC"
+git_last_updated_timezone = timezone.utc
 
 
 # Add any paths that contain templates here, relative to this directory.
