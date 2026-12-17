@@ -1,5 +1,9 @@
 # Version History
 
+## Unreleased
+
+* [THORN-713] Added sphinx-last-updated-by-git and changelog to RtD
+
 ## 10.2.3
 
 * [JANUS-544] Add the unversioned `libnvrtc-builtins.so` link to the runtime image. cudawrappers, which the TCC correlator uses, loads the library by that name.
