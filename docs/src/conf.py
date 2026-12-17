@@ -106,9 +106,11 @@ extensions = [
     "sphinx.ext.viewcode",
     "sphinx_autodoc_typehints",
     "sphinxcontrib.plantuml",
+    "sphinx_last_updated_by_git",
 ]
 autoclass_content = "class"
 plantuml_syntax_error_image = True
+git_last_updated_timezone = "UTC"
 
 
 # Add any paths that contain templates here, relative to this directory.

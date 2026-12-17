@@ -75,6 +75,7 @@ docs = [
     "GitPython >= 3.1.44, <4.0.0",
     "kubernetes >= 33.0.0, <34.0.0",
     "ska-tango-difdoc >= 0.5.0, <0.6.0",
+    "sphinx-last-updated-by-git >= 0.3.8, <0.4.0",
 ]
 
 [build-system]
