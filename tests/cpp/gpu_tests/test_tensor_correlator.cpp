@@ -1091,3 +1091,119 @@ TEST_F(TensorCorrelatorGpuTest, OverflowingAccumulatorsSaturate)
     // pass without any overflow.
     EXPECT_EQ(nof_saturated, N_BASELINES);
 }
+
+// Regression test for SPRTS-1378. In a burst sweep the TPM clears the SPEAD
+// packet counter once, when the sweep starts. The counter then counts on across
+// the channels, so channel k starts at counter k x PPB. Bit 0 of item 0x2001 is
+// the FPGA ID. Each integration must hold only the packets of its own channel.
+//
+// The test sends 16 tiles with 2 FPGAs each, as a station does. Each FPGA sends
+// 1 antenna. PPB is 7, so 2^24 mod PPB is not 0. A consumer that counts a
+// counter rollover at each FPGA 0 packet with counter 0 moves the integration
+// boundaries into the middle of a channel. Each channel carries a different
+// constant signal, so a mixed integration gives incorrect visibilities.
+TEST_F(TensorCorrelatorGpuTest, BurstSweepKeepsChannelsSeparate)
+{
+    constexpr size_t N_TILES = 16;
+    constexpr size_t N_FPGAS = 2;
+    constexpr size_t ANT_PER_TILE = N_FPGAS; // 1 antenna for each FPGA
+    constexpr size_t N_RECV = N_TILES * ANT_PER_TILE;
+    constexpr size_t N_POL = 2;
+    constexpr size_t SAMPLES_PER_PKT = 256;
+    constexpr size_t PPB = 7; // packets in one integration of one stream
+    constexpr size_t N_SAMPLES = PPB * SAMPLES_PER_PKT;
+    constexpr size_t N_CHANNELS = 3;
+    constexpr uint16_t FIRST_CHANNEL = 120;
+    constexpr uint64_t STATION_ID = 345;
+    constexpr size_t N_BASELINES = N_RECV * (N_RECV + 1) / 2;
+    const size_t vis_len = N_BASELINES * N_POL * N_POL;
+    const int8_t signal[N_CHANNELS] = {3, 5, 7};
+
+    json config = {
+        {"nof_antennas", ANT_PER_TILE}, {"nof_channels", 1},           {"nof_fine_channels", 1},
+        {"nof_tiles", N_TILES},         {"nof_active_tiles", N_TILES}, {"nof_samples", N_SAMPLES},
+        {"nof_pols", N_POL},            {"max_packet_size", 9000},
+    };
+
+    TestableTensorCorrelator c;
+    ASSERT_TRUE(c.initialiseConsumer(config));
+
+    struct Integration
+    {
+        unsigned channel_id;
+        unsigned nof_packets;
+        std::vector<std::complex<int32_t>> vis;
+    };
+    std::vector<Integration> results;
+    std::atomic<int> ncb{0};
+    c.setCapturingCallback([&](void *data, double, void *meta)
+                           {
+        auto *v = static_cast<std::complex<int32_t> *>(data);
+        auto *m = static_cast<TensorCorrelatorMetadata *>(meta);
+        results.push_back({m->channel_id, m->nof_packets, {v, v + vis_len}});
+        ncb.fetch_add(1, std::memory_order_release); });
+
+    const size_t payload_bytes = SAMPLES_PER_PKT * 1 * N_POL * sizeof(uint16_t);
+    const uint64_t ts0 = ts_for(0, N_SAMPLES);
+
+    for (size_t ch = 0; ch < N_CHANNELS; ++ch)
+    {
+        std::vector<uint8_t> payload(payload_bytes);
+        for (size_t i = 0; i < payload_bytes; i += 2)
+        {
+            payload[i] = static_cast<uint8_t>(signal[ch]); // real
+            payload[i + 1] = 0;                            // imag
+        }
+
+        for (size_t p = 0; p < PPB; ++p)
+        {
+            // The counter and the timestamp run on across the channels
+            const uint64_t counter = ch * PPB + p;
+            const uint64_t ts = ts0 + counter * SAMPLES_PER_PKT;
+
+            for (size_t tile = 0; tile < N_TILES; ++tile)
+                for (size_t fpga = 0; fpga < N_FPGAS; ++fpga)
+                {
+                    // start_channel, 1 channel, start_antenna = fpga, 1 antenna
+                    const uint64_t chan_info = ((uint64_t)(FIRST_CHANNEL + ch) << 24) |
+                                               (uint64_t(1) << 16) | (fpga << 8) | 1;
+                    // tile_id, station_id, fpga_id
+                    const uint64_t tpm_info = (tile << 32) | (STATION_ID << 16) | fpga;
+                    auto pkt = SpeadPacket()
+                                   .item(0x0001, counter)
+                                   .item(0x0004, payload_bytes)
+                                   .item(0x1027, 0)
+                                   .item(0x1600, ts)
+                                   .item(0x2004, 0x4)
+                                   .item(0x2002, chan_info)
+                                   .item(0x2001, tpm_info)
+                                   .item(0x3300, 0)
+                                   .payload(payload)
+                                   .build();
+                    ASSERT_TRUE(c.feed(pkt));
+                }
+        }
+    }
+
+    c.driveUntil([&] { return ncb.load(std::memory_order_acquire) >= (int)N_CHANNELS; });
+
+    c.cleanUp();
+
+    ASSERT_EQ(ncb.load(), (int)N_CHANNELS) << "expected one integration for each channel";
+
+    // All receivers carry the same real signal, so every visibility of
+    // channel k is N_SAMPLES x signal[k]^2 + 0i
+    for (size_t k = 0; k < N_CHANNELS; ++k)
+    {
+        const Integration &r = results[k];
+        EXPECT_EQ(r.channel_id, FIRST_CHANNEL + k) << "integration " << k;
+        EXPECT_EQ(r.nof_packets, N_TILES * N_FPGAS * PPB) << "integration " << k;
+
+        const int32_t expected_re = (int32_t)N_SAMPLES * signal[k] * signal[k];
+        size_t nof_wrong = 0;
+        for (const auto &v : r.vis)
+            nof_wrong += (v.real() != expected_re || v.imag() != 0);
+        EXPECT_EQ(nof_wrong, 0u) << "integration " << k << " first value " << r.vis[0]
+                                 << " expected (" << expected_re << ",0)";
+    }
+}
