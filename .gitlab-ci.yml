@@ -66,6 +66,11 @@ include:
     - gitlab-ci/python-test.yml
     - gitlab-ci/docs-build.yml
 
+docs-build:
+  variables:
+    # sphinx-last-updated-by-git needs the full history to date each page
+    GIT_DEPTH: 0
+
 sonar-scan:
   needs: ["python-test"]   # wait for coverage report
   script:
