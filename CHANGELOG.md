@@ -3,6 +3,7 @@
 ## Unreleased
 
 * [THORN-713] Added sphinx-last-updated-by-git and changelog to RtD
+* [THORN-496] Remove the `StartDataRateMonitor` command from MccsDaqReceiver.
 
 ## 10.2.3
 
