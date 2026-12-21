@@ -1011,35 +1011,6 @@ class MccsDaqReceiver(MccsBaseDevice[DaqComponentManager]):
 
         return task
 
-    @stb.long_running_commands.long_running_command(dtype_in="DevLong")
-    def StartDataRateMonitor(
-        self: MccsDaqReceiver,
-        interval: float = 0,
-    ) -> stb.type_hints.TaskFunctionType:
-        """
-        Start monitoring the data rate on the receiver interface.
-
-        :param interval: The interval in seconds at which to monitor the data rate.
-
-        :return: A tuple containing a return code and a string
-            message indicating status. The message is for
-            information purpose only.
-        """
-
-        def task(
-            task_callback: TaskCallbackType, task_abort_event: threading.Event
-        ) -> None:
-            """Task to be queued.
-
-            :param task_callback: Update task state.
-            :param task_abort_event: Check for abort.
-            """
-            self.component_manager.start_data_rate_monitor(
-                interval, task_callback=task_callback
-            )
-
-        return task
-
     @stb.long_running_commands.submit_lrc_task
     def MarkDone(self: MccsDaqReceiver) -> stb.type_hints.TaskFunctionType:
         """
