@@ -143,6 +143,8 @@ This section provides command-line examples on acquiring data from AAVS stations
 | To send: ``station.send_channelised_data(1835008)`` or ``station.send_channelised_data_continuous(204)``
 | Run real-time correlator on the stream of incoming channelised voltages.
 
+The mode ``TC_CORRELATOR_DATA`` has two implementations. The setting ``tc_correlator_implementation`` selects the one that the next start uses. ``daq`` (the default) is the TCC consumer of this package. ``gpu`` is the GPU correlator of ska-low-mccs-correlator. Both write the same files and report the same attributes. ``DaqStatus`` gives the one that runs as ``TC Correlator``.
+
 | To receive: ``daq_receiver_interface.py -i eth3 -d . -S --beam_channels=8 --station_samples=1048576``
 | To send: Station must be initialised with -B
 | Received station beam stream and write to disk in integrations of ``station_samples``. Note that ``beam_channels`` must match the equivalent number of channels in the station config file (in this case, observation bandwidth of 6.25 MHz)

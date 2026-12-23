@@ -1,9 +1,16 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.10, <3.12"
 resolution-markers = [
     "python_full_version >= '3.11'",
     "python_full_version < '3.11'",
+]
+
+[manifest]
+overrides = [
+    { name = "nvidia-cuda-nvcc-cu11", marker = "sys_platform == 'never'" },
+    { name = "nvidia-cuda-nvrtc-cu11", marker = "sys_platform == 'never'" },
+    { name = "nvidia-cuda-runtime-cu11", marker = "sys_platform == 'never'" },
 ]
 
 [[package]]
@@ -888,6 +895,21 @@ wheels = [
 ]
 
 [[package]]
+name = "nvidia-cuda-nvcc-cu11"
+version = "11.8.89"
+source = { registry = "https://pypi.org/simple" }
+
+[[package]]
+name = "nvidia-cuda-nvrtc-cu11"
+version = "11.8.89"
+source = { registry = "https://pypi.org/simple" }
+
+[[package]]
+name = "nvidia-cuda-runtime-cu11"
+version = "11.8.89"
+source = { registry = "https://pypi.org/simple" }
+
+[[package]]
 name = "oauthlib"
 version = "4.0.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1471,13 +1493,16 @@ wheels = [
 
 [[package]]
 name = "ska-low-mccs-correlator"
-version = "0.1.0+dev.ce0d2be63"
-source = { registry = "https://gitlab.com/api/v4/projects/90270296/packages/pypi/simple" }
+version = "0.1.0+dev.cd9b39bcb"
+source = { registry = "https://gitlab.com/api/v4/projects/90669292/packages/pypi/simple" }
 dependencies = [
     { name = "numpy" },
+    { name = "nvidia-cuda-nvcc-cu11", marker = "sys_platform == 'never'" },
+    { name = "nvidia-cuda-nvrtc-cu11", marker = "sys_platform == 'never'" },
+    { name = "nvidia-cuda-runtime-cu11", marker = "sys_platform == 'never'" },
 ]
 wheels = [
-    { url = "https://gitlab.com/api/v4/projects/90270296/packages/pypi/files/b5abb3a8c9616c769a474339aa81d8fecfaa72c5104c6ebefded9d04646044cc/ska_low_mccs_correlator-0.1.0+dev.ce0d2be63-cp310-cp310-manylinux_2_34_x86_64.whl", hash = "sha256:b5abb3a8c9616c769a474339aa81d8fecfaa72c5104c6ebefded9d04646044cc" },
+    { url = "https://gitlab.com/api/v4/projects/90669292/packages/pypi/files/ad34cdaa7383c6f7a2db95d3adda0293883c1f380395c713b7e7ceee4aff4f2a/ska_low_mccs_correlator-0.1.0+dev.cd9b39bcb-cp310-cp310-manylinux_2_35_x86_64.whl", hash = "sha256:ad34cdaa7383c6f7a2db95d3adda0293883c1f380395c713b7e7ceee4aff4f2a" },
 ]
 
 [[package]]
@@ -1568,7 +1593,7 @@ requires-dist = [
     { name = "singleton-decorator", specifier = "==1.0.0" },
     { name = "ska-control-model", specifier = ">=1.0.0,<2.0.0" },
     { name = "ska-low-mccs-common", specifier = ">=4.11.0,<5.0.0" },
-    { name = "ska-low-mccs-correlator", marker = "extra == 'gpu-correlator'", specifier = "==0.1.0+dev.ce0d2be63", index = "https://gitlab.com/api/v4/projects/90270296/packages/pypi/simple" },
+    { name = "ska-low-mccs-correlator", marker = "extra == 'gpu-correlator'", specifier = "==0.1.0+dev.cd9b39bcb", index = "https://gitlab.com/api/v4/projects/90669292/packages/pypi/simple" },
     { name = "ska-ser-skuid", specifier = ">=6.0.0,<7.0.0" },
     { name = "ska-tango-base", specifier = ">=1.6.1,<2.0.0" },
     { name = "watchdog", specifier = ">=3.0.0,<4.0.0" },

@@ -5,6 +5,7 @@
 * [THORN-713] Added sphinx-last-updated-by-git and changelog to RtD
 * [THORN-496] Remove the `StartDataRateMonitor` command from MccsDaqReceiver.
 * Add the `GPU_CORRELATOR_DATA` DAQ mode (`gpu_correlator`). It runs the chunked GPU correlator of ska-low-mccs-correlator, from the `gpu-correlator` extra, with its own AF_PACKET receiver. It writes the same correlation files and attributes as `tc_correlator`, and logs to the device logger.
+* Add the `tc_correlator_implementation` setting. With `gpu`, the `TC_CORRELATOR_DATA` mode runs the GPU correlator, so no other device needs a change. The default `daq` keeps the TCC consumer. `DaqStatus` gives the one that runs as `TC Correlator`.
 
 ## 10.2.3
 

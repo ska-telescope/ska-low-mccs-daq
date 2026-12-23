@@ -829,6 +829,8 @@ class DaqComponentManager(TaskExecutorComponentManager):
             - Receiver Ports: [Port_List]: list[int]
             - Receiver IP: "IP_Address": str
             - Bandpass Monitor: "Monitoring Status": bool
+            - TC Correlator: "daq" or "gpu", what runs as TC_CORRELATOR_DATA.
+              None when that mode does not run.
 
         :return: A json string containing the status of this DaqReceiver.
         """
@@ -858,6 +860,7 @@ class DaqComponentManager(TaskExecutorComponentManager):
                 )  # noqa: E501
             ],
             "Bandpass Monitor": self._monitoring_bandpass,
+            "TC Correlator": self._daq_client.running_tc_correlator,
         }
 
     @property

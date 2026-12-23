@@ -190,6 +190,9 @@ Consumer Diagnostics
    Time taken to solve the last correlation in TCC, measured in milliseconds.
    A rising trend may indicate GPU contention or performance bottlenecks.
 
+   With ``tc_correlator_implementation`` set to ``gpu`` it also includes the reorder of the samples,
+   because the GPU does it. The TCC consumer reorders on the CPU, and no attribute shows that time.
+
 .. attribute:: correlatorTimeUtil
 
    **Type:** DevFloat

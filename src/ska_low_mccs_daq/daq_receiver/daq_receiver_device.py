@@ -761,6 +761,8 @@ class MccsDaqReceiver(MccsBaseDevice[DaqComponentManager]):
             - Receiver Ports: [Port_List]: list[int]
             - Receiver IP: "IP_Address": str
             - Bandpass Monitor: [Bandpass Monitor Running: bool]
+            - TC Correlator: "daq" or "gpu", what runs as TC_CORRELATOR_DATA.
+              None when that mode does not run.
 
         :return: A json string containing the status of this DaqReceiver.
 

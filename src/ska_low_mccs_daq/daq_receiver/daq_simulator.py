@@ -271,6 +271,17 @@ class DaqSimulator:
         """
         return self._initialised
 
+    @property
+    def running_tc_correlator(self: DaqSimulator) -> str | None:
+        """
+        Return the implementation that runs as TC_CORRELATOR_DATA.
+
+        :return: "daq" or "gpu", or None when that mode does not run.
+        """
+        if not self._running_consumers.get(DaqModes.TC_CORRELATOR_DATA, False):
+            return None
+        return str(self._config.get("tc_correlator_implementation", "daq"))
+
     @check_initialisation
     def start_daq(
         self: DaqSimulator,
@@ -369,6 +380,7 @@ class DaqSimulator:
             "Receiver Ports": [self._config.get("receiver_ports", 4660)],
             "Receiver IP": [self._config.get("receiver_ip", "")],
             "Bandpass Monitor": self._monitoring_bandpass,
+            "TC Correlator": self.running_tc_correlator,
         }
 
     @check_initialisation

@@ -59,6 +59,12 @@
             "default": 1,
             "description": "Number of channels to channelise into before correlation; used only in correlator mode"
         },
+        "tc_correlator_implementation": {
+            "type": "string",
+            "enum": ["daq", "gpu"],
+            "default": "daq",
+            "description": "What the mode TC_CORRELATOR_DATA runs. daq is the TCC consumer of ska-low-mccs-daq, gpu is the GPU correlator of ska-low-mccs-correlator. It applies at the next start"
+        },
         "gpu_correlator_samples_per_packet": {
             "type": ["integer", "null"],
             "default": null,
@@ -68,11 +74,6 @@
             "type": ["integer", "null"],
             "default": null,
             "description": "GPU correlator mode. Samples in one chunk of GPU work. Null keeps the default of ska-low-mccs-correlator"
-        },
-        "gpu_correlator_rx_ring_mib": {
-            "type": ["integer", "null"],
-            "default": null,
-            "description": "GPU correlator mode. Size of the AF_PACKET ring in MiB, a multiple of 4. Null keeps the default of ska-low-mccs-correlator"
         },
         "gpu_correlator_buffer_seconds": {
             "type": ["number", "null"],

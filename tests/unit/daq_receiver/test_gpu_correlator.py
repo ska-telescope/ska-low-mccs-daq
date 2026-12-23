@@ -185,3 +185,72 @@ def test_gpu_correlator_needs_the_package(
     with pytest.raises(Exception, match="needs the ska-low-mccs-correlator package"):
         daq.start_daq(DaqModes.GPU_CORRELATOR_DATA)
     assert not daq._running_consumers.get(DaqModes.GPU_CORRELATOR_DATA, False)
+
+
+def test_tc_correlator_implementation_selects_the_correlator(
+    correlator_package: types.ModuleType,
+    daq: DaqReceiver,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Test that TC_CORRELATOR_DATA runs the implementation of the configuration.
+
+    :param correlator_package: the fake ska_low_mccs_correlator package.
+    :param daq: the DaqReceiver under test.
+    :param monkeypatch: the pytest monkeypatch fixture.
+    """
+    mode = DaqModes.TC_CORRELATOR_DATA
+    success = daq.Result.Success
+    calls: list[str] = []
+
+    def _start_consumer(name: str, *_: Any, **__: Any) -> Any:
+        calls.append(name)
+        return success
+
+    def _stop_consumer(name: str) -> Any:
+        calls.append(f"stop {name}")
+        return success
+
+    # The DAQ library, which the unit tests do not have
+    monkeypatch.setattr(daq, "_start_consumer", _start_consumer)
+    monkeypatch.setattr(daq, "_stop_consumer", _stop_consumer)
+    monkeypatch.setattr(daq, "_call_stop_receiver", lambda: success.value)
+    reports: list[str] = []
+
+    def _start() -> None:
+        daq.start_daq(mode, callbacks=lambda name, *_, **__: reports.append(name))
+
+    assert daq.running_tc_correlator is None
+    _start()
+    assert daq.running_tc_correlator == "daq"
+    # A new setting applies at the next start, so stop still stops the TCC consumer
+    daq.populate_configuration({"tc_correlator_implementation": "gpu"})
+    assert daq.running_tc_correlator == "daq"
+    daq.stop_daq()
+    assert calls == ["tensorcorrelator", "stop tensorcorrelator"]
+
+    # A configuration without the key keeps it, as in a calibration sweep
+    daq.populate_configuration({"nof_tiles": NOF_TILES})
+    _start()
+    assert daq.running_tc_correlator == "gpu"
+    correlator = daq._gpu_correlator
+    assert isinstance(correlator, FakeCorrelator)
+    correlator.on_integration(make_integration(100, 1000.0))
+    with pytest.raises(Exception, match="already runs as TC_CORRELATOR_DATA"):
+        daq.start_daq(DaqModes.GPU_CORRELATOR_DATA)
+    daq.populate_configuration({"tc_correlator_implementation": "daq"})
+    daq.stop_daq()
+    assert daq.running_tc_correlator is None
+    assert reports == ["tc_correlator", "tc_correlator"]
+    assert calls == ["tensorcorrelator", "stop tensorcorrelator"]
+
+
+def test_tc_correlator_implementation_must_be_known(daq: DaqReceiver) -> None:
+    """
+    Test that a wrong implementation leaves the configuration as it was.
+
+    :param daq: the DaqReceiver under test.
+    """
+    with pytest.raises(Exception, match="must be daq or gpu, not xgpu"):
+        daq.populate_configuration({"tc_correlator_implementation": "xgpu"})
+    assert daq.get_configuration()["tc_correlator_implementation"] == "daq"

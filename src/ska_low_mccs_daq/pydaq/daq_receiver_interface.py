@@ -241,10 +241,12 @@ class DaqReceiver:
             "nof_channel_samples": 1024,
             "nof_correlator_samples": 1835008,
             "nof_correlator_channels": 1,
+            # What TC_CORRELATOR_DATA runs. "daq" is the TCC consumer of this package, and
+            # "gpu" is the GPU correlator of ska-low-mccs-correlator.
+            "tc_correlator_implementation": "daq",
             # GPU correlator settings. None keeps the default of ska-low-mccs-correlator.
             "gpu_correlator_samples_per_packet": None,
             "gpu_correlator_samples_per_chunk": None,
-            "gpu_correlator_rx_ring_mib": None,
             "gpu_correlator_buffer_seconds": None,
             "gpu_correlator_chunk_timeout_ms": None,
             "continuous_period": 0,
@@ -340,8 +342,9 @@ class DaqReceiver:
         # List of data persisters
         self._persisters = {}
 
-        # The ska_low_mccs_correlator.Correlator of the GPU correlator mode
+        # The running ska_low_mccs_correlator.Correlator, and the mode it runs as
         self._gpu_correlator = None
+        self._gpu_correlator_mode = DaqModes.GPU_CORRELATOR_DATA
 
         # Timestamp placeholders for append mode (otherwise we'd end up creating
         # a different file per callback
@@ -1591,7 +1594,7 @@ class DaqReceiver:
         if not self._config["write_to_disk"]:
             return
 
-        mode = DaqModes.GPU_CORRELATOR_DATA
+        mode = self._gpu_correlator_mode
         channel_id = integration.channel
 
         # The visibilities are already in the order of the correlation files
@@ -1609,7 +1612,11 @@ class DaqReceiver:
         # Call external callback if defined
         if self._external_callbacks[mode] is not None:
             self._external_callbacks[mode](
-                "gpu_correlator",
+                (
+                    "tc_correlator"
+                    if mode == DaqModes.TC_CORRELATOR_DATA
+                    else "gpu_correlator"
+                ),
                 filename,
                 nof_packets=integration.nof_packets,
                 nof_samples=int(integration.valid_samples.max()),
@@ -1659,11 +1666,22 @@ class DaqReceiver:
         )
         return corr_file
 
-    def _start_gpu_correlator(self, callback: Optional[Callable] = None) -> None:
+    def _start_gpu_correlator(
+        self,
+        callback: Optional[Callable] = None,
+        mode: DaqModes = DaqModes.GPU_CORRELATOR_DATA,
+    ) -> None:
         """Start the GPU correlator. It receives with its own AF_PACKET socket, not
         with the receiver of the DAQ library.
         :param callback: Caller callback
+        :param mode: The mode it runs as. As TC_CORRELATOR_DATA it replaces the TCC
+            consumer and reports its data as tc_correlator.
         """
+
+        if self._gpu_correlator is not None:
+            raise Exception(
+                f"The GPU correlator already runs as {self._gpu_correlator_mode.name}"
+            )
 
         try:
             from ska_low_mccs_correlator import Correlator, CorrelatorConfig
@@ -1673,7 +1691,6 @@ class DaqReceiver:
                 "from the gpu-correlator extra of ska-low-mccs-daq"
             ) from e
 
-        mode = DaqModes.GPU_CORRELATOR_DATA
         fields = {
             "interface": self._config["receiver_interface"],
             "ip": self._config["receiver_ip"],
@@ -1684,7 +1701,6 @@ class DaqReceiver:
         for field in (
             "samples_per_packet",
             "samples_per_chunk",
-            "rx_ring_mib",
             "buffer_seconds",
             "chunk_timeout_ms",
         ):
@@ -1697,16 +1713,19 @@ class DaqReceiver:
         )
         self._external_callbacks[mode] = callback
 
+        self._gpu_correlator_mode = mode
+
         # The constructor compiles the TCC kernel, which takes about a second
-        self._gpu_correlator = Correlator(
+        correlator = Correlator(
             CorrelatorConfig(**fields),
             self._gpu_correlator_callback,
             logger=self._logger,
         )
-        self._gpu_correlator.start()
+        correlator.start()
+        self._gpu_correlator = correlator
         self._running_consumers[mode] = True
 
-        self._logger.info("Started GPU correlator")
+        self._logger.info(f"Started GPU correlator as {mode.name}")
 
     def _start_tc_correlator(self, callback: Optional[Callable] = None) -> None:
         """Start TC correlator
@@ -1980,16 +1999,17 @@ class DaqReceiver:
     def _stop_gpu_correlator(self) -> None:
         """Stop the GPU correlator. It finishes the open integration and gives it to
         the callback before it returns."""
+        mode = self._gpu_correlator_mode
         try:
             # Raises the error that stopped the GPU thread, if any
             self._gpu_correlator.stop()
         finally:
             self._gpu_correlator = None
-            self._external_callbacks[DaqModes.GPU_CORRELATOR_DATA] = None
+            self._external_callbacks[mode] = None
             # The last integration sets the append timestamp again after stop_daq
             # cleared it
-            self._timestamps.pop(DaqModes.GPU_CORRELATOR_DATA, None)
-            self._running_consumers[DaqModes.GPU_CORRELATOR_DATA] = False
+            self._timestamps.pop(mode, None)
+            self._running_consumers[mode] = False
 
         self._logger.info("Stopped GPU correlator")
 
@@ -2150,11 +2170,25 @@ class DaqReceiver:
 
             # Running in TC correlator mode
             if DaqModes.TC_CORRELATOR_DATA == mode:
-                self._start_tc_correlator(callbacks[i])
+                if self._config["tc_correlator_implementation"] == "gpu":
+                    self._start_gpu_correlator(callbacks[i], mode)
+                else:
+                    self._start_tc_correlator(callbacks[i])
 
             # Running in GPU correlator mode
             if DaqModes.GPU_CORRELATOR_DATA == mode:
                 self._start_gpu_correlator(callbacks[i])
+
+    @property
+    def running_tc_correlator(self) -> Optional[str]:
+        """The implementation that runs as TC_CORRELATOR_DATA, "daq" or "gpu". None when
+        that mode does not run."""
+        mode = DaqModes.TC_CORRELATOR_DATA
+        if not self._running_consumers.get(mode, False):
+            return None
+        if self._gpu_correlator is not None and self._gpu_correlator_mode == mode:
+            return "gpu"
+        return "daq"
 
     def stop_daq(self) -> None:
         """Stop DAQ"""
@@ -2175,7 +2209,12 @@ class DaqReceiver:
             DaqModes.CORRELATOR_DATA: self._stop_correlator,
             DaqModes.ANTENNA_BUFFER: self._stop_antenna_buffer_consumer,
             DaqModes.RAW_STATION_BEAM: self._stop_station_beam_acquisition,
-            DaqModes.TC_CORRELATOR_DATA: self._stop_tc_correlator,
+            # The setting can change during a run, so look at what runs
+            DaqModes.TC_CORRELATOR_DATA: (
+                self._stop_gpu_correlator
+                if self.running_tc_correlator == "gpu"
+                else self._stop_tc_correlator
+            ),
             DaqModes.GPU_CORRELATOR_DATA: self._stop_gpu_correlator,
         }
 
@@ -2211,6 +2250,13 @@ class DaqReceiver:
             if self._config["logging"]:
                 self._logger.warning(message)
             raise Exception(message)
+
+        implementation = configuration.get("tc_correlator_implementation", "daq")
+        if implementation not in ("daq", "gpu"):
+            raise Exception(
+                "Invalid configuration. tc_correlator_implementation must be daq or gpu, "
+                f"not {implementation}"
+            )
 
         # Apply configuration
         for k, v in list(configuration.items()):
