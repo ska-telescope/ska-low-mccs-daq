@@ -248,6 +248,7 @@ class DaqReceiver:
             "gpu_correlator_samples_per_packet": None,
             "gpu_correlator_samples_per_chunk": None,
             "gpu_correlator_buffer_seconds": None,
+            "gpu_correlator_open_chunks": None,
             "gpu_correlator_chunk_timeout_ms": None,
             "continuous_period": 0,
             "nof_beam_samples": 42,
@@ -1702,6 +1703,7 @@ class DaqReceiver:
             "samples_per_packet",
             "samples_per_chunk",
             "buffer_seconds",
+            "open_chunks",
             "chunk_timeout_ms",
         ):
             if self._config[f"gpu_correlator_{field}"] is not None:

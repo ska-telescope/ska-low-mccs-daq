@@ -80,6 +80,11 @@
             "default": null,
             "description": "GPU correlator mode. Free chunks for the GPU stage, as seconds of data. Null keeps the default of ska-low-mccs-correlator"
         },
+        "gpu_correlator_open_chunks": {
+            "type": ["integer", "null"],
+            "default": null,
+            "description": "GPU correlator mode. Chunks that accept packets at the same time. A packet can be one chunk less than this behind the newest packet. Null keeps the default of ska-low-mccs-correlator"
+        },
         "gpu_correlator_chunk_timeout_ms": {
             "type": ["integer", "null"],
             "default": null,

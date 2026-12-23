@@ -113,6 +113,7 @@ def daq_fixture(tmp_path: Path) -> DaqReceiver:
             "receiver_ports": "4661",
             "nof_tiles": NOF_TILES,
             "gpu_correlator_samples_per_chunk": 32768,
+            "gpu_correlator_open_chunks": 10,
         }
     )
     return daq
@@ -142,6 +143,7 @@ def test_gpu_correlator_writes_and_reports_each_integration(
         "nof_tiles": NOF_TILES,
         "samples_per_integration": 1835008,
         "samples_per_chunk": 32768,
+        "open_chunks": 10,
     }
     assert correlator.packets is None
     assert correlator.logger is daq._logger
