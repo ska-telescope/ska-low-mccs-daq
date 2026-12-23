@@ -59,7 +59,7 @@ include:
     file: 'gitlab-ci/includes/python-uv-publish.gitlab-ci.yml'
 
   # Python lint, build and test, and docs, with uv
-  - project: ska-telescope/ska-python-uv
+  - project: ska-telescope/ska-low-ci
     file:
     - gitlab-ci/python-lint.yml
     - gitlab-ci/python-build.yml
