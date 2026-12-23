@@ -27,7 +27,7 @@ dependencies = [
 [project.optional-dependencies]
 # The GPU correlator mode. The wheel needs CUDA 11.8 NVRTC and its headers, which the
 # image provides.
-gpu-correlator = ["ska-low-mccs-correlator == 0.1.0+dev.cd9b39bcb"]
+gpu-correlator = ["ska-low-mccs-correlator == 0.1.0+dev.c38738b67"]
 
 [project.scripts]
 daq = "ska_low_mccs_daq:main"
