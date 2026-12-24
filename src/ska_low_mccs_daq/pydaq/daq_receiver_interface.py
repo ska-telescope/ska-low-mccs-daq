@@ -347,6 +347,9 @@ class DaqReceiver:
         self._gpu_correlator = None
         self._gpu_correlator_mode = DaqModes.GPU_CORRELATOR_DATA
 
+        # Whether the receiver of the DAQ library runs
+        self._library_receiver_running: bool = False
+
         # Timestamp placeholders for append mode (otherwise we'd end up creating
         # a different file per callback
         self._timestamps = {}
@@ -2059,7 +2062,8 @@ class DaqReceiver:
         self._call_attach_logger(self._daq_logging_function)
 
     def initialise_daq(self, filepath=None) -> None:
-        """Initialise DAQ library"""
+        """Initialise DAQ library. The receiver of the library starts in start_daq,
+        when a mode needs it."""
 
         # Remove any locks
         self._logger.info("Removing locks on files in output directory")
@@ -2073,6 +2077,21 @@ class DaqReceiver:
 
         # Set logging callback
         self._call_attach_logger(self._daq_logging_function)
+
+    def _needs_library_receiver(self, mode: DaqModes) -> bool:
+        """Whether a mode gets its packets from the receiver of the DAQ library. The
+        others receive with their own socket, and the kernel would copy each packet to
+        both.
+        :param mode: The mode to start
+        :return: True if the mode needs the receiver of the library"""
+        if mode == DaqModes.TC_CORRELATOR_DATA:
+            return self._config["tc_correlator_implementation"] != "gpu"
+        return mode not in (DaqModes.GPU_CORRELATOR_DATA, DaqModes.RAW_STATION_BEAM)
+
+    def _start_library_receiver(self) -> None:
+        """Start the receiver of the DAQ library, if it does not run yet"""
+        if self._library_receiver_running:
+            return
 
         # Start receiver
         if (
@@ -2094,6 +2113,8 @@ class DaqReceiver:
             if self._call_add_receiver_port(port) != self.Result.Success.value:
                 self._logger.info("Failed to set receiver port %d" % port)
                 raise Exception("Failed to set receiver port %d" % port)
+
+        self._library_receiver_running = True
 
     def start_daq(
         self,
@@ -2124,6 +2145,10 @@ class DaqReceiver:
             callbacks = []
 
         self._external_diagnostic_callback = diagnostic_callback
+
+        # The library cannot initialise a consumer without its receiver
+        if any(self._needs_library_receiver(mode) for mode in daq_modes):
+            self._start_library_receiver()
 
         # Check all modes
         for i, mode in enumerate(daq_modes):
@@ -2228,6 +2253,7 @@ class DaqReceiver:
         # Stop DAQ receiver thread
         if self._call_stop_receiver() != self.Result.Success.value:
             raise Exception("Failed to stop receiver")
+        self._library_receiver_running = False
 
         self._logger.info("Stopped DAQ")
 

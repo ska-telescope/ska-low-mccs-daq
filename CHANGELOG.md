@@ -7,6 +7,7 @@
 * Add the `GPU_CORRELATOR_DATA` DAQ mode (`gpu_correlator`). It runs the chunked GPU correlator of ska-low-mccs-correlator, from the `gpu-correlator` extra, with its own AF_PACKET receiver. It writes the same correlation files and attributes as `tc_correlator`, and logs to the device logger.
 * Add the `tc_correlator_implementation` setting. With `gpu`, the `TC_CORRELATOR_DATA` mode runs the GPU correlator, so no other device needs a change. The default `daq` keeps the TCC consumer. `DaqStatus` gives the one that runs as `TC Correlator`.
 * Add the `gpu_correlator_open_chunks` setting, which sets how late a packet can be for the GPU correlator.
+* Start the receiver of the DAQ library in `start_daq`, and only for the modes that use it. With the GPU correlator alone, the kernel no longer gives each packet to two receivers. A receiver that cannot start now gives its error at the start of the DAQ, not at the initialisation.
 
 ## 10.2.3
 

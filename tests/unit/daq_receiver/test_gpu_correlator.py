@@ -216,6 +216,8 @@ def test_tc_correlator_implementation_selects_the_correlator(
     # The DAQ library, which the unit tests do not have
     monkeypatch.setattr(daq, "_start_consumer", _start_consumer)
     monkeypatch.setattr(daq, "_stop_consumer", _stop_consumer)
+    monkeypatch.setattr(daq, "_call_start_receiver", lambda *_: success.value)
+    monkeypatch.setattr(daq, "_call_add_receiver_port", lambda _: success.value)
     monkeypatch.setattr(daq, "_call_stop_receiver", lambda: success.value)
     reports: list[str] = []
 
@@ -245,6 +247,75 @@ def test_tc_correlator_implementation_selects_the_correlator(
     assert daq.running_tc_correlator is None
     assert reports == ["tc_correlator", "tc_correlator"]
     assert calls == ["tensorcorrelator", "stop tensorcorrelator"]
+
+
+@pytest.mark.parametrize(
+    ("implementation", "modes", "expected"),
+    [
+        ("gpu", [DaqModes.TC_CORRELATOR_DATA], []),
+        ("daq", [DaqModes.GPU_CORRELATOR_DATA], []),
+        (
+            "daq",
+            [DaqModes.TC_CORRELATOR_DATA],
+            ["receiver", "port 4660", "tensorcorrelator"],
+        ),
+        (
+            "gpu",
+            [DaqModes.TC_CORRELATOR_DATA, DaqModes.RAW_DATA, DaqModes.CHANNEL_DATA],
+            ["receiver", "port 4660", "rawdata", "burstchannel"],
+        ),
+    ],
+)
+# pylint: disable-next=too-many-arguments
+def test_the_library_receiver_starts_only_for_modes_that_need_it(
+    correlator_package: types.SimpleNamespace,
+    daq: DaqReceiver,
+    monkeypatch: pytest.MonkeyPatch,
+    implementation: str,
+    modes: list[DaqModes],
+    expected: list[str],
+) -> None:
+    """
+    Test that the receiver starts once, before the consumers, or not at all.
+
+    :param correlator_package: the fake ska_low_mccs_correlator package.
+    :param daq: the DaqReceiver under test.
+    :param monkeypatch: the pytest monkeypatch fixture.
+    :param implementation: the implementation of the TC correlator.
+    :param modes: the modes to start.
+    :param expected: the calls to the DAQ library, in order.
+    """
+    success = daq.Result.Success
+    calls: list[str] = []
+
+    def _record(name: str, result: Any) -> Any:
+        calls.append(name)
+        return result
+
+    # The DAQ library, which the unit tests do not have
+    monkeypatch.setattr(
+        daq, "_call_start_receiver", lambda *_: _record("receiver", success.value)
+    )
+    monkeypatch.setattr(
+        daq,
+        "_call_add_receiver_port",
+        lambda port: _record(f"port {port}", success.value),
+    )
+    monkeypatch.setattr(
+        daq, "_start_consumer", lambda name, *_, **__: _record(name, success)
+    )
+    monkeypatch.setattr(daq, "_stop_consumer", lambda _: success)
+    monkeypatch.setattr(daq, "_call_stop_receiver", lambda: success.value)
+
+    daq.populate_configuration(
+        {"tc_correlator_implementation": implementation, "receiver_ports": [4660]}
+    )
+    # The second round shows that stop_daq lets the receiver start again
+    for _ in range(2):
+        daq.start_daq(modes)
+        assert calls == expected
+        daq.stop_daq()
+        calls.clear()
 
 
 def test_tc_correlator_implementation_must_be_known(daq: DaqReceiver) -> None:
